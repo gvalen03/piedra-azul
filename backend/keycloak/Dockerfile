@@ -9,10 +9,12 @@ FROM quay.io/keycloak/keycloak:26.3.2
 COPY --from=builder /opt/keycloak/ /opt/keycloak/
 COPY realm-piedra-azul.json /opt/keycloak/data/import/realm-piedra-azul.json
 # La plataforma termina HTTPS y reenvía cabeceras X-Forwarded-*.
+# JAVA_OPTS reemplaza los valores por defecto (G1GC) para usar SerialGC en 512 MB.
 ENV KC_HTTP_ENABLED=true \
     KC_HTTP_PORT=8080 \
     KC_PROXY_HEADERS=xforwarded \
-    JAVA_OPTS_APPEND="-XX:MaxRAMPercentage=70 -XX:+UseSerialGC"
+    JAVA_OPTS="-XX:MetaspaceSize=96M -XX:MaxMetaspaceSize=256m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8 -Djava.security.egd=file:/dev/urandom" \
+    JAVA_OPTS_KC_HEAP="-XX:MaxRAMPercentage=65 -XX:InitialRAMPercentage=25"
 EXPOSE 8080
 ENTRYPOINT ["/opt/keycloak/bin/kc.sh"]
 CMD ["start", "--optimized", "--import-realm"]
