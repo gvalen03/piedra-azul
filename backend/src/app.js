@@ -8,7 +8,8 @@ import { HistorialRepository } from "./modules/historial/infrastructure/historia
 import { HistorialService } from "./modules/historial/application/historial.service.js";
 import { historialRoutes } from "./modules/historial/web/historial.routes.js";
 import Fastify from "fastify";
-import cors from "@fastify/cors";
+import { registrarEndurecimiento } from "./shared/security/hardening.js";
+import { AuditoriaCitasObserver } from "./modules/auditoria/application/auditoria-citas.observer.js";
 
 import { db } from "./shared/db/database.js";
 
@@ -133,6 +134,7 @@ export async function buildApp() {
   const app = Fastify({
     logger: true
   });
+  await registrarEndurecimiento(app);
 
   // =========================
   // Repositories
@@ -177,6 +179,7 @@ export async function buildApp() {
     new AuditoriaService({
       auditoriaRepository
     });
+  new AuditoriaCitasObserver({ auditoriaService, logger: app.log }).suscribir(eventBus);
 
   const authService =
     new AuthService({
@@ -287,10 +290,6 @@ export async function buildApp() {
   // Plugins
   // =========================
 
-  await app.register(cors, {
-    origin: true,
-    exposedHeaders: ["Content-Disposition"]
-  });
 
   app.decorate("authProvider", authConfig.provider);
   await app.register(authPlugin, { config: authConfig });
