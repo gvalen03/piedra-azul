@@ -2,7 +2,8 @@
 # TLS terminado por la plataforma y realm piedra-azul importado al arrancar.
 FROM quay.io/keycloak/keycloak:26.3.2 AS builder
 ENV KC_DB=postgres \
-    KC_HEALTH_ENABLED=true
+    KC_HEALTH_ENABLED=true \
+    KC_CACHE=local
 RUN /opt/keycloak/bin/kc.sh build
 
 FROM quay.io/keycloak/keycloak:26.3.2
@@ -10,11 +11,13 @@ COPY --from=builder /opt/keycloak/ /opt/keycloak/
 COPY realm-piedra-azul.json /opt/keycloak/data/import/realm-piedra-azul.json
 # La plataforma termina HTTPS y reenvía cabeceras X-Forwarded-*.
 # JAVA_OPTS reemplaza los valores por defecto (G1GC) para usar SerialGC en 512 MB.
-ENV KC_HTTP_ENABLED=true \
+ENV KC_CACHE=local \
+    KC_HTTP_ENABLED=true \
     KC_HTTP_PORT=8080 \
     KC_PROXY_HEADERS=xforwarded \
     JAVA_OPTS="-XX:MetaspaceSize=96M -XX:MaxMetaspaceSize=256m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8 -Djava.security.egd=file:/dev/urandom" \
     JAVA_OPTS_KC_HEAP="-XX:MaxRAMPercentage=65 -XX:InitialRAMPercentage=25"
 EXPOSE 8080
-ENTRYPOINT ["/opt/keycloak/bin/kc.sh"]
-CMD ["start", "--optimized", "--import-realm"]
+# Escucha en $PORT (lo asigna la plataforma; 8080 por defecto). KC_CACHE=local
+# evita abrir puertos de clúster (7800/57800) en una sola instancia.
+ENTRYPOINT ["/bin/sh", "-c", "exec /opt/keycloak/bin/kc.sh start --optimized --import-realm --http-port=${PORT:-8080}"]
