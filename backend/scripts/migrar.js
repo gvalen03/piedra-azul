@@ -14,7 +14,8 @@ dotenv.config({ path: path.join(backend, ".env"), quiet: true });
 dotenv.config({ path: path.join(backend, "..", ".env.local"), quiet: true });
 dotenv.config({ path: path.join(backend, "..", ".env"), quiet: true });
 
-const url = process.env.DATABASE_URL;
+// Las migraciones (DDL) usan la conexión directa de Neon si existe; la API usa la agrupada.
+const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
 if (!url) { console.error("Falta DATABASE_URL"); process.exit(1); }
 const client = new pg.Client({ connectionString: url, ssl: url.includes("localhost") ? undefined : { rejectUnauthorized: true } });
 const ejecutar = async carpeta => {
