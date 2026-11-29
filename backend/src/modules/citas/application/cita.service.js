@@ -176,7 +176,13 @@ export class CitaService {
   }
 
   async cancelar(id, actor) {
-    return this.citaRepository.actualizarEstado(id, EstadoCita.CANCELADA, actor);
+    const cita = await this.citaRepository.actualizarEstado(id, EstadoCita.CANCELADA, actor);
+    this.publicar("cita.cancelada", cita && { ...cita, actor });
+    return cita;
+  }
+
+  publicar(evento, cita) {
+    if (this.eventBus && cita) this.eventBus.emit(evento, cita);
   }
 
   async cancelarPorPaciente(id, pacienteId, justificacion) {
@@ -186,6 +192,7 @@ export class CitaService {
     if (!cita) {
       throw Object.assign(new Error("No puedes cancelar esta cita: debe ser tuya, estar programada o confirmada y faltarle al menos dos días"), { statusCode: 409 });
     }
+    this.publicar("cita.cancelada", { ...cita, actor: `paciente:${pacienteId}` });
     return cita;
   }
 
