@@ -1,0 +1,39 @@
+name: Desplegar backend
+
+# KAN-60 / KAN-61: tras un push a main dispara el despliegue en la plataforma
+# de contenedores y verifica el chequeo de salud de la API y de la base de datos.
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy-backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: produccion
+    steps:
+      - name: Disparar despliegue de la API
+        run: curl -fsS -X POST "$DEPLOY_HOOK" > /dev/null
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_API }}
+      - name: Verificar chequeo de salud
+        env:
+          API_URL: ${{ vars.API_PUBLIC_URL }}
+        run: |
+          # El plan gratuito tarda en construir y despertar: hasta 10 minutos.
+          for i in $(seq 1 40); do
+            if curl -fsS "$API_URL/health/db"; then echo; echo "API y base de datos disponibles"; exit 0; fi
+            sleep 15
+          done
+          echo "La API no respondió el chequeo de salud" >&2
+          exit 1
