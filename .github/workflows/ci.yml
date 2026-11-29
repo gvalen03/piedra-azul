@@ -51,11 +51,34 @@ jobs:
       - name: Probar backend
         run: npm test
         working-directory: backend
-      - name: Probar integracion del reporte con PostgreSQL
-        run: node --test test/reportes.integration.test.js
+      - name: Pruebas de integracion con PostgreSQL
+        run: npm run test:integration
+        working-directory: backend
+      - name: Preparar base de datos para pruebas de sistema
+        run: ./scripts/preparar-bd-pruebas.sh
         working-directory: backend
         env:
-          RUN_POSTGRES_INTEGRATION_TESTS: "1"
+          PGPASSWORD: postgres
+      - name: Levantar IdP de prueba y API
+        working-directory: backend
+        env:
+          AUTH_PROVIDER: keycloak
+          KEYCLOAK_ISSUER: http://localhost:8081/realms/piedra-azul
+          KEYCLOAK_AUDIENCE: piedra-azul-api
+          KEYCLOAK_CLIENT_ID: piedra-azul-api
+          PORT: "3000"
+        run: |
+          nohup node test-support/idp-prueba.js > idp.log 2>&1 &
+          sleep 2
+          nohup node src/server.js > api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:3000/health && exit 0; sleep 1; done
+          cat api.log; exit 1
+      - name: Pruebas de sistema
+        run: npm run test:system
+        working-directory: backend
+      - name: Pruebas de aceptacion
+        run: npm run test:acceptance
+        working-directory: backend
       - name: Instalar frontend
         run: npm ci
         working-directory: frontend
