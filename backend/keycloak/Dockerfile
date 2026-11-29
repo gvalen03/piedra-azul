@@ -15,8 +15,9 @@ ENV KC_CACHE=local \
     KC_HTTP_ENABLED=true \
     KC_HTTP_PORT=8080 \
     KC_PROXY_HEADERS=xforwarded \
-    JAVA_OPTS="-XX:MetaspaceSize=96M -XX:MaxMetaspaceSize=256m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8 -Djava.security.egd=file:/dev/urandom" \
-    JAVA_OPTS_KC_HEAP="-XX:MaxRAMPercentage=65 -XX:InitialRAMPercentage=25"
+    JAVA_OPTS="-XX:MetaspaceSize=96M -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=48m -XX:TieredStopAtLevel=1 -XX:MaxDirectMemorySize=32m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8 -Djava.security.egd=file:/dev/urandom" \
+    JAVA_OPTS_KC_HEAP="-XX:MaxRAMPercentage=45 -XX:InitialRAMPercentage=20" \
+    QUARKUS_THREAD_POOL_MAX_THREADS=16
 EXPOSE 8080
 # Escucha en $PORT (lo asigna la plataforma; 8080 por defecto). KC_CACHE=local
 # evita abrir puertos de clúster (7800/57800) en una sola instancia.
