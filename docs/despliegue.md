@@ -36,9 +36,9 @@ Servicios elegidos (plan gratuito):
    |---|---|---|
    | piedra-azul-keycloak | `KC_DB_URL` | `jdbc:postgresql://HOST/keycloak?sslmode=require` |
    | piedra-azul-keycloak | `KC_DB_USERNAME`, `KC_DB_PASSWORD` | Usuario y clave de Neon |
-   | piedra-azul-keycloak | `KC_HOSTNAME` | `https://piedra-azul-keycloak.onrender.com` (la URL que asigne Render) |
+   | piedra-azul-keycloak | `KC_HOSTNAME` | `https://piedra-azul-keycloak-g4ph.onrender.com` (la URL que asigne Render) |
    | piedra-azul-keycloak | `KC_BOOTSTRAP_ADMIN_PASSWORD` | Clave del administrador de Keycloak |
-   | piedra-azul-api | `KEYCLOAK_ISSUER` | `https://piedra-azul-keycloak.onrender.com/realms/piedra-azul` |
+   | piedra-azul-api | `KEYCLOAK_ISSUER` | `https://piedra-azul-keycloak-g4ph.onrender.com/realms/piedra-azul` |
    | piedra-azul-api | `DB_HOST`, `DB_USER`, `DB_PASSWORD` | Datos de Neon |
    | piedra-azul-api | `KEYCLOAK_PROVISIONER_CLIENT_SECRET` | Secreto del cliente `piedra-azul-provisioner` (Keycloak → Clients → Credentials) |
 
@@ -46,7 +46,7 @@ Servicios elegidos (plan gratuito):
 
 ## 3. Usuario administrador inicial
 
-1. Entrar a `https://piedra-azul-keycloak.onrender.com/admin` con el usuario `admin`.
+1. Entrar a `https://piedra-azul-keycloak-g4ph.onrender.com/admin` con el usuario `admin`.
 2. Realm `piedra-azul` → Users → crear el usuario del administrador, asignarle una contraseña y el rol de realm `ADMINISTRADOR`.
 3. Copiar su ID y vincularlo en Neon (SQL Editor):
 
@@ -63,7 +63,7 @@ En el repositorio → Settings:
 - **Secrets and variables → Actions → Variables**
   - `VITE_API_URL` = `https://piedra-azul-api.onrender.com/api`
   - `VITE_AUTH_PROVIDER` = `keycloak`
-  - `VITE_KEYCLOAK_URL` = `https://piedra-azul-keycloak.onrender.com`
+  - `VITE_KEYCLOAK_URL` = `https://piedra-azul-keycloak-g4ph.onrender.com`
   - `API_PUBLIC_URL` = `https://piedra-azul-api.onrender.com`
 - **Environments → crear `produccion` → Secrets**
   - `RENDER_DEPLOY_HOOK_API` = Deploy Hook del servicio piedra-azul-api (Render → Settings → Deploy Hook)
