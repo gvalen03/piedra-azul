@@ -23,19 +23,61 @@ export function escalaY(maximo) {
   return { techo, marcas: [0, paso, paso * 2, paso * 3, techo] };
 }
 
+// CR-03: estados que el reporte diferencia, en el orden en que se apilan.
+export const ESTADOS_REPORTE = [
+  { clave: "atendidas", etiqueta: "Atendidas" },
+  { clave: "noAsistio", etiqueta: "No asistió" },
+  { clave: "canceladas", etiqueta: "Canceladas" },
+  { clave: "pendientes", etiqueta: "Pendientes" }
+];
+
+const doceMeses = serie => Array.from({ length: 12 }, (_, i) => Number(serie?.[i] ?? 0));
+
 // KAN-56: normaliza la respuesta de GET /api/reportes/citas.
 export function normalizarReporte(datos) {
-  const profesionales = (datos?.profesionales ?? []).map(p => ({
-    id: p.profesionalId,
-    nombre: `${p.nombre ?? ""} ${p.apellido ?? ""}`.trim() || `Profesional ${p.profesionalId}`,
-    citasPorMes: Array.from({ length: 12 }, (_, i) => Number(p.citasPorMes?.[i] ?? 0)),
-    total: Number(p.totalAnual ?? 0)
-  }));
+  const profesionales = (datos?.profesionales ?? []).map(p => {
+    const porEstado = Object.fromEntries(ESTADOS_REPORTE.map(({ clave }) => [clave, doceMeses(p.porEstado?.[clave])]));
+    return {
+      id: p.profesionalId,
+      nombre: `${p.nombre ?? ""} ${p.apellido ?? ""}`.trim() || `Profesional ${p.profesionalId}`,
+      citasPorMes: doceMeses(p.citasPorMes),
+      total: Number(p.totalAnual ?? 0),
+      porEstado,
+      totalesPorEstado: Object.fromEntries(ESTADOS_REPORTE.map(({ clave }) => [clave, porEstado[clave].reduce((a, b) => a + b, 0)]))
+    };
+  });
+  // CR-03: total de cada estado por mes (todos los profesionales del reporte).
+  const estadosMes = Object.fromEntries(ESTADOS_REPORTE.map(({ clave }) =>
+    [clave, Array.from({ length: 12 }, (_, i) => profesionales.reduce((s, p) => s + p.porEstado[clave][i], 0))]));
+  const totalesEstado = Object.fromEntries(ESTADOS_REPORTE.map(({ clave }) => [clave, estadosMes[clave].reduce((a, b) => a + b, 0)]));
   const totalesMes = Array.from({ length: 12 }, (_, i) => profesionales.reduce((s, p) => s + p.citasPorMes[i], 0));
   const maximo = Math.max(0, ...profesionales.flatMap(p => p.citasPorMes));
   const total = profesionales.reduce((s, p) => s + p.total, 0);
   const mesPico = total ? totalesMes.indexOf(Math.max(...totalesMes)) : -1;
-  return { anio: datos?.anio, profesionales, totalesMes, maximo, total, mesPico };
+  return { anio: datos?.anio, profesionales, totalesMes, maximo, total, mesPico, estadosMes, totalesEstado };
+}
+
+// CR-03: barras apiladas por estado, una por mes (suma de los profesionales del reporte).
+export function geometriaApiladas(reporte, { ancho, alto, margen = { arriba: 16, derecha: 12, abajo: 32, izquierda: 40 } }) {
+  const alturaMes = i => ESTADOS_REPORTE.reduce((s, { clave }) => s + reporte.estadosMes[clave][i], 0);
+  const maximo = Math.max(0, ...Array.from({ length: 12 }, (_, i) => alturaMes(i)));
+  const { techo } = escalaY(maximo);
+  const areaAncho = ancho - margen.izquierda - margen.derecha;
+  const areaAlto = alto - margen.arriba - margen.abajo;
+  const grupo = areaAncho / 12;
+  const barra = Math.min(36, grupo * 0.6);
+  const segmentos = [];
+  for (let mes = 0; mes < 12; mes++) {
+    let base = margen.arriba + areaAlto;
+    ESTADOS_REPORTE.forEach(({ clave }, e) => {
+      const valor = reporte.estadosMes[clave][mes];
+      if (!valor) return;
+      const h = (valor / techo) * areaAlto;
+      base -= h;
+      segmentos.push({ estado: e, clave, mes, valor, x: margen.izquierda + mes * grupo + (grupo - barra) / 2, y: base, ancho: barra, alto: h });
+    });
+  }
+  return { segmentos, grupo, areaAlto, techo, margen, maximo };
 }
 
 // KAN-57: geometría de las barras agrupadas (una por profesional en cada mes).
