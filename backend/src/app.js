@@ -4,6 +4,9 @@ import archivoRoutes from "./modules/archivos/archivo.routes.js";
 import { AdminRepository } from "./modules/admin/infrastructure/admin.repository.js";
 import { AdminService } from "./modules/admin/application/admin.service.js";
 import { adminRoutes } from "./modules/admin/web/admin.routes.js";
+import { ParametrosRepository } from "./modules/configuracion/infrastructure/parametros.repository.js";
+import { ConfiguracionService } from "./modules/configuracion/application/configuracion.service.js";
+import { configuracionRoutes } from "./modules/configuracion/web/configuracion.routes.js";
 import { HistorialRepository } from "./modules/historial/infrastructure/historial.repository.js";
 import { HistorialService } from "./modules/historial/application/historial.service.js";
 import { historialRoutes } from "./modules/historial/web/historial.routes.js";
@@ -201,12 +204,19 @@ export async function buildApp() {
       citaRepository
     });
 
+  const configuracionService =
+    new ConfiguracionService({
+      parametrosRepository: new ParametrosRepository(db),
+      eventBus
+    });
+
   const citaService =
     new CitaService({
       citaRepository,
       disponibilidadService,
       eventBus,
-      profesionalRepository
+      profesionalRepository,
+      configuracionService
     });
 
   const pacienteService =
@@ -268,6 +278,7 @@ export async function buildApp() {
     disponibilidadController
   );
 
+  app.decorate("configuracionService", configuracionService);
   app.decorate("citaRepository", citaRepository);
   app.decorate("citaService", citaService);
 
@@ -337,6 +348,10 @@ export async function buildApp() {
 
   await app.register(citaRoutes, {
     prefix: "/api/citas"
+  });
+
+  await app.register(configuracionRoutes, {
+    prefix: "/api/configuracion"
   });
 
   await app.register(reportesRoutes, {
