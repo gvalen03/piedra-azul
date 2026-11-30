@@ -3,9 +3,13 @@ export function crearCitaController({ citaService }) {
     cancelar: async (request, reply) => reply.send(await citaService.cancelar(request.params.id, request.user.sub)),
     cancelarPorPaciente: async (request, reply) => {
       try {
-        return reply.send(await citaService.cancelarPorPaciente(request.params.id, request.pacienteId, request.body.justificacion));
+        return reply.send(await citaService.cancelarPorPaciente(request.params.id, request.pacienteId, request.body));
       } catch (error) {
-        return reply.code(error.statusCode || 500).send({ error: error.message || "No se pudo cancelar la cita" });
+        if (!error.statusCode) throw error;
+        return reply.code(error.statusCode).send({
+          error: error.message,
+          ...(error.plazoMinimoHoras !== undefined && { plazoMinimoHoras: error.plazoMinimoHoras })
+        });
       }
     },
     reprogramar: async (request, reply) => reply.send(await citaService.reprogramar(request.params.id, request.body, request.user.sub)),

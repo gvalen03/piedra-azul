@@ -317,23 +317,25 @@ export class CitaRepository {
     return result.rows[0] ?? null;
   }
 
-  async cancelarPorPaciente(id, pacienteId, justificacion) {
+  async cancelarPorPaciente(id, pacienteId, { motivo, justificacion, plazoHoras }) {
     const result = await this.db.query(
       `
       UPDATE citas
       SET estado = 'CANCELADA',
-          justificacion_cancelacion = $3,
+          motivo_cancelacion = $3,
+          justificacion_cancelacion = $4,
           cancelada_at = CURRENT_TIMESTAMP,
           updated_at = CURRENT_TIMESTAMP
       WHERE id = $1
         AND paciente_id = $2
         AND estado IN ('PROGRAMADA', 'CONFIRMADA')
         AND (fecha + hora_inicio) >= (
-          (CURRENT_TIMESTAMP AT TIME ZONE 'America/Bogota') + INTERVAL '2 days'
+          (CURRENT_TIMESTAMP AT TIME ZONE 'America/Bogota')
+          + make_interval(hours => $5::integer)
         )
       RETURNING *
       `,
-      [id, pacienteId, justificacion]
+      [id, pacienteId, motivo, justificacion, plazoHoras]
     );
     return result.rows[0] ?? null;
   }
