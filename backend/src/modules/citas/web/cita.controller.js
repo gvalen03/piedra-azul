@@ -8,6 +8,19 @@ export function crearCitaController({ citaService }) {
         return reply.code(error.statusCode || 500).send({ error: error.message || "No se pudo cancelar la cita" });
       }
     },
+    marcarInasistencia: async (request, reply) => {
+      try {
+        return reply.send(await citaService.marcarInasistencia(
+          request.params.id,
+          request.profesionalId,
+          request.user.sub
+        ));
+      } catch (error) {
+        return reply.code(error.statusCode || 500).send({
+          error: error.message || "No se pudo registrar la inasistencia"
+        });
+      }
+    },
     reprogramar: async (request, reply) => reply.send(await citaService.reprogramar(request.params.id, request.body, request.user.sub)),
     franjasReprogramacion: async (request, reply) => reply.send(await citaService.franjasReprogramacion(request.params.id, request.query.fecha)),
     consultarPorProfesionalYFecha: async (request, reply) => {
@@ -74,48 +87,6 @@ export function crearCitaController({ citaService }) {
           ) ||
           mensaje.includes(
             "ya se encuentra reservado"
-          )
-        ) {
-          return reply.code(409).send({
-            error: mensaje
-          });
-        }
-
-        return reply.code(500).send({
-          error: mensaje
-        });
-      }
-    },
-
-    confirmar: async (request, reply) => {
-      try {
-        const { id } = request.params;
-
-        const cita =
-          await citaService.confirmar(id, request.user.sub);
-
-        return reply.send(cita);
-
-      } catch (error) {
-        const mensaje = error.message || "Error al confirmar la cita";
-        if (error.statusCode) return reply.code(error.statusCode).send({ error: mensaje });
-
-        if (
-          mensaje.includes(
-            "Cita no encontrada"
-          )
-        ) {
-          return reply.code(404).send({
-            error: mensaje
-          });
-        }
-
-        if (
-          mensaje.includes(
-            "ya se encuentra confirmada"
-          ) ||
-          mensaje.includes(
-            "Solo se pueden confirmar"
           )
         ) {
           return reply.code(409).send({

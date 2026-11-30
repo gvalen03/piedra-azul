@@ -58,7 +58,7 @@ test("un bloque superpuesto revierte la transacción y libera la conexión", asy
 
 test("administrador consulta, crea, edita y desactiva bloques conservando las citas", async t => {
   let bloques = [];
-  const citas = [{ id: 51, profesional_id: 12, estado: "CONFIRMADA" }];
+  const citas = [{ id: 51, profesional_id: 12, estado: "PROGRAMADA" }];
   const repo = {
     guardar: async d => {
       const bloque = { id: 1, profesional_id: d.profesionalId, dia_semana: d.diaSemana, hora_inicio: d.horaInicio, hora_fin: d.horaFin, intervalo_minutos: d.intervaloMinutos, semanas_habilitadas: d.semanasHabilitadas, activo: true };
@@ -107,7 +107,7 @@ test("administrador consulta, crea, edita y desactiva bloques conservando las ci
 
   assert.equal((await app.inject({ method: "DELETE", url: "/1?profesionalId=12", headers: { authorization: "ADMINISTRADOR" } })).statusCode, 200);
   assert.equal(citas.length, 1);
-  assert.equal(citas[0].estado, "CONFIRMADA");
+  assert.equal(citas[0].estado, "PROGRAMADA");
 });
 
 test("la reserva revalida disponibilidad bajo bloqueo antes de insertar", async () => {

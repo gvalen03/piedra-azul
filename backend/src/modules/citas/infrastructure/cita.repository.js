@@ -275,48 +275,6 @@ export class CitaRepository {
     return result.rows[0].existe;
   }
 
-  // =========================
-  // Cambio de estado por paciente
-  // =========================
-
-  async cambiarEstadoPaciente(
-    id,
-    pacienteId,
-    estado
-  ) {
-    const result = await this.db.query(
-      `
-      UPDATE citas
-      SET
-        estado = $3,
-        updated_at = CURRENT_TIMESTAMP
-      WHERE id = $1
-        AND paciente_id = $2
-        AND (
-          fecha + hora_inicio
-        ) > (
-          CURRENT_TIMESTAMP
-          AT TIME ZONE 'America/Bogota'
-        )
-        AND (
-          estado = 'PROGRAMADA'
-          OR (
-            estado = 'CONFIRMADA'
-            AND $3 = 'CANCELADA'
-          )
-        )
-      RETURNING *
-      `,
-      [
-        id,
-        pacienteId,
-        estado
-      ]
-    );
-
-    return result.rows[0] ?? null;
-  }
-
   async cancelarPorPaciente(id, pacienteId, justificacion) {
     const result = await this.db.query(
       `
@@ -327,7 +285,7 @@ export class CitaRepository {
           updated_at = CURRENT_TIMESTAMP
       WHERE id = $1
         AND paciente_id = $2
-        AND estado IN ('PROGRAMADA', 'CONFIRMADA')
+        AND estado = 'PROGRAMADA'
         AND (fecha + hora_inicio) >= (
           (CURRENT_TIMESTAMP AT TIME ZONE 'America/Bogota') + INTERVAL '2 days'
         )
@@ -431,13 +389,7 @@ export class CitaRepository {
             CURRENT_TIMESTAMP
             AT TIME ZONE 'America/Bogota'
           )
-          AND (
-            estado = 'PROGRAMADA'
-            OR (
-              estado = 'CONFIRMADA'
-              AND $2 = 'CANCELADA'
-            )
-          )
+          AND estado = 'PROGRAMADA'
         RETURNING *
         `,
         [
@@ -472,6 +424,43 @@ export class CitaRepository {
       await client.query("ROLLBACK");
       throw error;
 
+    } finally {
+      client.release();
+    }
+  }
+
+  async marcarInasistencia(id, profesionalId, actor) {
+    const client = await this.db.connect();
+
+    try {
+      await client.query("BEGIN");
+
+      const result = await client.query(
+        `
+        UPDATE citas
+        SET estado = 'INASISTENCIA', updated_at = CURRENT_TIMESTAMP
+        WHERE id = $1
+          AND profesional_id = $2
+          AND estado = 'PROGRAMADA'
+          AND fecha <= (CURRENT_TIMESTAMP AT TIME ZONE 'America/Bogota')::date
+        RETURNING *
+        `,
+        [id, profesionalId]
+      );
+
+      if (!result.rows.length) {
+        throw Object.assign(
+          new Error("La cita no puede marcarse como inasistencia. Debe ser de tu agenda, estar programada y ser de hoy o de una fecha pasada."),
+          { statusCode: 409 }
+        );
+      }
+
+      await this.auditar(client, id, actor, "CITA_INASISTENCIA");
+      await client.query("COMMIT");
+      return result.rows[0];
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
     } finally {
       client.release();
     }
@@ -568,10 +557,7 @@ export class CitaRepository {
       if (
         !cita ||
         !cita.futura ||
-        ![
-          "PROGRAMADA",
-          "CONFIRMADA"
-        ].includes(cita.estado)
+        cita.estado !== "PROGRAMADA"
       ) {
         throw fallo(
           "Solo se pueden reprogramar citas pendientes que aún no han iniciado"
