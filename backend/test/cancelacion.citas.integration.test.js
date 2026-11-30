@@ -43,7 +43,7 @@ test("integración PostgreSQL: cancelación de citas por paciente y agendador", 
       CREATE TABLE citas (
         id BIGINT PRIMARY KEY, paciente_id BIGINT NOT NULL REFERENCES pacientes(id), profesional_id BIGINT NOT NULL REFERENCES profesionales(id),
         fecha DATE NOT NULL, hora_inicio TIME NOT NULL, hora_fin TIME NOT NULL, estado VARCHAR(30) NOT NULL, motivo TEXT,
-        justificacion_cancelacion TEXT, cancelada_at TIMESTAMP, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        justificacion_cancelacion TEXT, motivo_cancelacion VARCHAR(20), cancelada_at TIMESTAMP, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
       );
       CREATE TABLE auditorias (id BIGSERIAL PRIMARY KEY, tipo_evento TEXT NOT NULL, descripcion TEXT NOT NULL, entidad_id TEXT, realizado_por TEXT NOT NULL, modulo_origen TEXT NOT NULL, datos_adicionales TEXT);
       INSERT INTO profesionales (id) VALUES (1);
@@ -89,8 +89,8 @@ test("integración PostgreSQL: cancelación de citas por paciente y agendador", 
     assert.equal(sinJustificacion.statusCode, 400);
     const cancelarPropia = await app.inject({ method: "PATCH", url: "/citas/mis-citas/1/cancelar", headers: { authorization: "paciente-1" }, payload: { justificacion: "Viaje imprevisto" } });
     assert.equal(cancelarPropia.statusCode, 200, cancelarPropia.body);
-    const persistida = await pool.query("SELECT estado, justificacion_cancelacion, cancelada_at IS NOT NULL AS cancelada FROM citas WHERE id=1");
-    assert.deepEqual(persistida.rows[0], { estado: "CANCELADA", justificacion_cancelacion: "Viaje imprevisto", cancelada: true });
+    const persistida = await pool.query("SELECT estado, motivo_cancelacion, justificacion_cancelacion, cancelada_at IS NOT NULL AS cancelada FROM citas WHERE id=1");
+    assert.deepEqual(persistida.rows[0], { estado: "CANCELADA", motivo_cancelacion: "OTRO", justificacion_cancelacion: "Viaje imprevisto", cancelada: true });
     const franjas = await disponibilidadService.obtenerFranjasDisponibles({ profesionalId: 1, fecha: fechaValida });
     assert.ok(franjas.some(franja => franja.horaInicio === "09:00" && franja.horaFin === "09:30"), "la franja cancelada debe quedar disponible");
 

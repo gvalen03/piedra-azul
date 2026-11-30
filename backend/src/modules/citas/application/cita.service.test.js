@@ -186,20 +186,59 @@ test(
   }
 );
 
-test("cancelarPorPaciente exige justificación y delega una cancelación válida", async () => {
+test("CR-01: cancelarPorPaciente exige un motivo de la lista y delega con el plazo configurado", async () => {
   const llamadas = [];
   const service = new CitaService({
     citaRepository: { cancelarPorPaciente: async (...args) => { llamadas.push(args); return { id: args[0], estado: "CANCELADA" }; } },
-    disponibilidadService: {}, eventBus: null
+    disponibilidadService: {}, eventBus: null,
+    configuracionService: { obtenerPlazoCancelacionHoras: async () => 24 }
   });
-  await assert.rejects(() => service.cancelarPorPaciente(1, 2, "   "), { statusCode: 400 });
+  await assert.rejects(() => service.cancelarPorPaciente(1, 2, { motivo: "OTRO", detalle: "   " }), { statusCode: 400 });
+  await assert.rejects(() => service.cancelarPorPaciente(1, 2, { motivo: "NO_EXISTE" }), { statusCode: 400 });
+  assert.deepEqual(await service.cancelarPorPaciente(1, 2, { motivo: "TRABAJO" }), { id: 1, estado: "CANCELADA" });
   assert.deepEqual(await service.cancelarPorPaciente(1, 2, "  Viaje imprevisto  "), { id: 1, estado: "CANCELADA" });
-  assert.deepEqual(llamadas, [[1, 2, "Viaje imprevisto"]]);
+  assert.deepEqual(llamadas, [
+    [1, 2, { motivo: "TRABAJO", justificacion: "Trabajo", plazoHoras: 24 }],
+    [1, 2, { motivo: "OTRO", justificacion: "Viaje imprevisto", plazoHoras: 24 }]
+  ]);
 });
 
-test("cancelarPorPaciente rechaza citas que no cumplen la regla de dos días", async () => {
-  const service = new CitaService({ citaRepository: { cancelarPorPaciente: async () => null }, disponibilidadService: {}, eventBus: null });
-  await assert.rejects(() => service.cancelarPorPaciente(1, 2, "No podré asistir"), { statusCode: 409 });
+test("CR-01: sin configuración usa 48 horas por defecto", async () => {
+  const llamadas = [];
+  const service = new CitaService({
+    citaRepository: { cancelarPorPaciente: async (...args) => { llamadas.push(args); return { id: 1 }; } },
+    disponibilidadService: {}, eventBus: null
+  });
+  await service.cancelarPorPaciente(1, 2, { motivo: "SALUD" });
+  assert.equal(llamadas[0][2].plazoHoras, 48);
+});
+
+test("CR-01: si no cumple el plazo, el mensaje muestra el plazo vigente", async () => {
+  for (const plazo of [12, 48, 72]) {
+    const service = new CitaService({
+      citaRepository: {
+        cancelarPorPaciente: async () => null,
+        buscarPorId: async () => ({ id: 1, paciente_id: 2, estado: "PROGRAMADA" })
+      },
+      disponibilidadService: {}, eventBus: null,
+      configuracionService: { obtenerPlazoCancelacionHoras: async () => plazo }
+    });
+    await assert.rejects(() => service.cancelarPorPaciente(1, 2, { motivo: "VIAJE" }), error => {
+      assert.equal(error.statusCode, 409);
+      assert.equal(error.plazoMinimoHoras, plazo);
+      assert.match(error.message, new RegExp(`al menos ${plazo} horas`));
+      return true;
+    });
+  }
+});
+
+test("CR-01: distingue cita ajena y cita en un estado que no se cancela", async () => {
+  const conCita = cita => new CitaService({
+    citaRepository: { cancelarPorPaciente: async () => null, buscarPorId: async () => cita },
+    disponibilidadService: {}, eventBus: null
+  });
+  await assert.rejects(() => conCita({ paciente_id: 99, estado: "PROGRAMADA" }).cancelarPorPaciente(1, 2, { motivo: "VIAJE" }), { statusCode: 409, message: /no aparece entre tus citas/ });
+  await assert.rejects(() => conCita({ paciente_id: 2, estado: "ATENDIDA" }).cancelarPorPaciente(1, 2, { motivo: "VIAJE" }), /no está programada/);
 });
 
 test("obtenerReporteAnual valida el año y delega al repositorio", async () => {

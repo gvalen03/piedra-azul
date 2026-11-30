@@ -1,6 +1,11 @@
 import { Cita } from "../domain/cita.entity.js";
 import { EstadoCita } from "../domain/estado-cita.js";
 import { serializarCsv } from "../../../shared/csv/csv.js";
+import {
+  PLAZO_POR_DEFECTO_HORAS,
+  mensajePlazo,
+  normalizarSolicitudCancelacion
+} from "../domain/politica-cancelacion.js";
 
 const ENCABEZADOS_CSV = [
   "Fecha",
@@ -30,8 +35,10 @@ export class CitaService {
     citaRepository,
     disponibilidadService,
     eventBus,
-    profesionalRepository
+    profesionalRepository,
+    configuracionService = null
   }) {
+    this.configuracionService = configuracionService;
     this.citaRepository = citaRepository;
     this.disponibilidadService = disponibilidadService;
     this.eventBus = eventBus;
@@ -185,15 +192,33 @@ export class CitaService {
     if (this.eventBus && cita) this.eventBus.emit(evento, cita);
   }
 
-  async cancelarPorPaciente(id, pacienteId, justificacion) {
-    const motivo = justificacion?.trim();
-    if (!motivo) throw Object.assign(new Error("La justificación de la cancelación es obligatoria"), { statusCode: 400 });
-    const cita = await this.citaRepository.cancelarPorPaciente(id, pacienteId, motivo);
-    if (!cita) {
-      throw Object.assign(new Error("No puedes cancelar esta cita: debe ser tuya, estar programada o confirmada y faltarle al menos dos días"), { statusCode: 409 });
-    }
+  async plazoCancelacionHoras() {
+    return this.configuracionService
+      ? this.configuracionService.obtenerPlazoCancelacionHoras()
+      : PLAZO_POR_DEFECTO_HORAS;
+  }
+
+  // CR-01: el plazo es configurable y el motivo se elige de una lista.
+  // La verificación del plazo y el cambio de estado van en el mismo UPDATE (atómico).
+  async cancelarPorPaciente(id, pacienteId, solicitud) {
+    const { motivo, justificacion } = normalizarSolicitudCancelacion(
+      typeof solicitud === "string" ? { justificacion: solicitud } : solicitud
+    );
+    const plazoHoras = await this.plazoCancelacionHoras();
+    const cita = await this.citaRepository.cancelarPorPaciente(id, pacienteId, { motivo, justificacion, plazoHoras });
+    if (!cita) throw await this.motivoRechazoCancelacion(id, pacienteId, plazoHoras);
     this.publicar("cita.cancelada", { ...cita, actor: `paciente:${pacienteId}` });
     return cita;
+  }
+
+  async motivoRechazoCancelacion(id, pacienteId, plazoHoras) {
+    const fallo = (mensaje, statusCode) => Object.assign(new Error(mensaje), { statusCode, plazoMinimoHoras: plazoHoras });
+    const actual = this.citaRepository.buscarPorId ? await this.citaRepository.buscarPorId(id) : null;
+    if (actual && Number(actual.paciente_id) !== Number(pacienteId)) return fallo("No puedes cancelar esta cita porque no aparece entre tus citas", 409);
+    if (actual && !["PROGRAMADA", "CONFIRMADA"].includes(actual.estado)) {
+      return fallo("Esta cita ya no se puede cancelar porque no está programada ni confirmada", 409);
+    }
+    return fallo(`${mensajePlazo(plazoHoras)}. Esta cita ya no cumple el plazo vigente.`, 409);
   }
 
   async reprogramar(id, datos, actor) {

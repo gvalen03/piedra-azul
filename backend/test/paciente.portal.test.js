@@ -110,13 +110,15 @@ test("cambios de estado limitan propietario, fecha y estado de forma atómica", 
   } });
   assert.equal(await repo.cambiarEstadoPaciente(10, 7, "CANCELADA"), null);
 });
-test("cancelación del paciente exige dos días de anticipación y guarda la justificación", async () => {
+test("CR-01: la cancelación del paciente usa el plazo configurado y guarda el motivo", async () => {
   const repo = new CitaRepository({ query: async (sql, params) => {
-    assert.match(sql, /justificacion_cancelacion\s*=\s*\$3/);
-    assert.match(sql, /INTERVAL '2 days'/);
+    assert.match(sql, /motivo_cancelacion\s*=\s*\$3/);
+    assert.match(sql, /justificacion_cancelacion\s*=\s*\$4/);
+    assert.match(sql, /make_interval\(hours => \$5::integer\)/);
+    assert.doesNotMatch(sql, /INTERVAL '2 days'/, "el plazo ya no está quemado en el código");
     assert.match(sql, /paciente_id\s*=\s*\$2/);
-    assert.deepEqual(params, [10, 7, "No podré asistir"]);
+    assert.deepEqual(params, [10, 7, "VIAJE", "Viaje", 72]);
     return { rows: [] };
   } });
-  assert.equal(await repo.cancelarPorPaciente(10, 7, "No podré asistir"), null);
+  assert.equal(await repo.cancelarPorPaciente(10, 7, { motivo: "VIAJE", justificacion: "Viaje", plazoHoras: 72 }), null);
 });

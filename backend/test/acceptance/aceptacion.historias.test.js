@@ -32,11 +32,12 @@ describe("HU-06 Cancelar una cita como paciente (RF-06)", opts, () => {
     }
   });
 
-  it("CA-03 Dado una cita a menos de 2 días, cuando intento cancelarla, entonces se rechaza con un mensaje claro (409)", async () => {
+  it("CA-03 Dado una cita a menos del plazo vigente (48 h), cuando intento cancelarla, entonces se rechaza con un mensaje claro (409)", async () => {
     const id = await crearCita(1, fechaMas(1), "22:00");
     const r = await api("PATCH", `/api/citas/mis-citas/${id}/cancelar`, { como: "paciente", body: { justificacion: "Imprevisto" } });
     assert.equal(r.status, 409);
-    assert.match(r.datos.error, /al menos dos días/);
+    assert.match(r.datos.error, /al menos 48 horas/);
+    assert.equal(r.datos.plazoMinimoHoras, 48);
   });
 
   it("CA-04 Dado una cita de otro paciente, cuando intento cancelarla, entonces no se modifica (409)", async () => {
@@ -51,6 +52,61 @@ describe("HU-06 Cancelar una cita como paciente (RF-06)", opts, () => {
     const r = await api("GET", "/api/citas/mis-citas", { como: "paciente" });
     assert.equal(r.status, 200);
     assert.ok(r.datos.citas.some(c => c.estado === "CANCELADA"));
+  });
+});
+
+describe("CR-01 Regla de cancelación configurable", opts, () => {
+  before(() => { pool = db(); });
+  after(async () => {
+    await api("PUT", "/api/configuracion/cancelacion", { como: "admin", body: { plazoMinimoHoras: 48 } });
+    await pool.end();
+  });
+
+  it("CA-01 Dado que soy administrador, cuando consulto la política, entonces el plazo por defecto es 48 horas", async () => {
+    await api("PUT", "/api/configuracion/cancelacion", { como: "admin", body: { plazoMinimoHoras: 48 } });
+    const r = await api("GET", "/api/configuracion/cancelacion", { como: "admin" });
+    assert.equal(r.status, 200);
+    assert.equal(r.datos.plazoMinimoHoras, 48);
+  });
+
+  it("CA-02 Dado un plazo de 72 h, cuando un paciente cancela una cita a 2 días, entonces se rechaza mostrando el plazo vigente", async () => {
+    assert.equal((await api("PUT", "/api/configuracion/cancelacion", { como: "admin", body: { plazoMinimoHoras: 72 } })).status, 200);
+    const id = await crearCita(1, fechaMas(2), "23:00");
+    const r = await api("PATCH", `/api/citas/mis-citas/${id}/cancelar`, { como: "paciente", body: { motivo: "VIAJE" } });
+    assert.equal(r.status, 409);
+    assert.match(r.datos.error, /al menos 72 horas/);
+  });
+
+  it("CA-03 Dado un plazo de 24 h, cuando el paciente cancela una cita a 2 días, entonces se acepta de inmediato sin desplegar", async () => {
+    assert.equal((await api("PUT", "/api/configuracion/cancelacion", { como: "admin", body: { plazoMinimoHoras: 24 } })).status, 200);
+    const id = await crearCita(1, fechaMas(2), "22:00");
+    const r = await api("PATCH", `/api/citas/mis-citas/${id}/cancelar`, { como: "paciente", body: { motivo: "SALUD" } });
+    assert.equal(r.status, 200);
+    assert.equal(r.datos.motivo_cancelacion, "SALUD");
+  });
+
+  it("CA-04 Dado el motivo «Otro», cuando no escribo el motivo, entonces se rechaza; cuando lo escribo, se guarda", async () => {
+    const id = await crearCita(1, fechaMas(6), "15:00");
+    const sinTexto = await api("PATCH", `/api/citas/mis-citas/${id}/cancelar`, { como: "paciente", body: { motivo: "OTRO" } });
+    assert.equal(sinTexto.status, 400);
+    const conTexto = await api("PATCH", `/api/citas/mis-citas/${id}/cancelar`, { como: "paciente", body: { motivo: "OTRO", detalle: "Calamidad doméstica" } });
+    assert.equal(conTexto.status, 200);
+    assert.equal(conTexto.datos.justificacion_cancelacion, "Calamidad doméstica");
+  });
+
+  it("CA-05 Dado una cita cancelada, cuando otro paciente consulta la agenda, entonces la franja queda libre", async () => {
+    const fecha = fechaMas(6);
+    const id = await crearCita(1, fecha, "15:30");
+    await api("PATCH", `/api/citas/mis-citas/${id}/cancelar`, { como: "paciente", body: { motivo: "TRABAJO" } });
+    const nueva = await crearCita(2, fecha, "15:30");
+    assert.ok(nueva, "otro paciente puede ocupar la misma franja");
+  });
+
+  it("CA-06 Dado que no soy administrador, cuando intento cambiar el plazo, entonces se deniega (403)", async () => {
+    for (const como of ["paciente", "agendador", "medico"]) {
+      const r = await api("PUT", "/api/configuracion/cancelacion", { como, body: { plazoMinimoHoras: 1 } });
+      assert.equal(r.status, 403);
+    }
   });
 });
 

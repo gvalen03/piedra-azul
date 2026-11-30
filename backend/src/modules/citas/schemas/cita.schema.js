@@ -82,13 +82,16 @@ export const confirmarCitaSchema = {
   }
 };
 
+// CR-01: { motivo, detalle? }. Se acepta { justificacion } del contrato anterior (motivo «Otro»).
 export const cancelarCitaPacienteSchema = {
   params: confirmarCitaSchema.params,
   body: {
     type: "object",
     additionalProperties: false,
-    required: ["justificacion"],
+    anyOf: [{ required: ["motivo"] }, { required: ["justificacion"] }],
     properties: {
+      motivo: { type: "string", enum: ["VIAJE", "SALUD", "TRABAJO", "OTRO"] },
+      detalle: { type: "string", maxLength: 1000 },
       justificacion: { type: "string", minLength: 1, maxLength: 1000, pattern: "\\S" }
     }
   }
