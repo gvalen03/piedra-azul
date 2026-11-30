@@ -16,7 +16,7 @@ export default function AtencionProfesional(props) {
     } catch (e) { setError(e.message); } finally { setGuardando(false); props.onBusy(false); }
   };
   return <div class="atencion-medica">
-    <Show when={["PROGRAMADA", "CONFIRMADA"].includes(props.cita.estado)}>
+    <Show when={props.cita.estado === "PROGRAMADA"}>
       <button class="btn btn-primary" disabled={guardando()} aria-expanded={abierto()} onClick={() => setAbierto(!abierto())}>{abierto() ? "Ocultar formulario" : "Registrar atención"}</button>
       <Show when={abierto()}><form onSubmit={guardar}><p class="historial-note">Al guardar, la cita quedará atendida. Revisa la información antes de finalizar. Solo se permite guardar desde la hora de inicio de la cita.</p><fieldset disabled={guardando()}><For each={campos}>{([key, label, required, max]) => <label for={`atencion-${key}`}>{label}{required ? " *" : " (opcional)"}<textarea id={`atencion-${key}`} rows="3" required={required} maxLength={max} value={datos()[key]} onInput={e => setDatos({ ...datos(), [key]: e.currentTarget.value })} /></label>}</For><Show when={error()}><p class="medico-error" role="alert">{error()}</p></Show><button class="btn btn-primary" type="submit">{guardando() ? "Guardando…" : "Guardar y finalizar atención"}</button></fieldset></form></Show>
     </Show>

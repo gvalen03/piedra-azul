@@ -190,9 +190,15 @@ export class CitaService {
     if (!motivo) throw Object.assign(new Error("La justificación de la cancelación es obligatoria"), { statusCode: 400 });
     const cita = await this.citaRepository.cancelarPorPaciente(id, pacienteId, motivo);
     if (!cita) {
-      throw Object.assign(new Error("No puedes cancelar esta cita: debe ser tuya, estar programada o confirmada y faltarle al menos dos días"), { statusCode: 409 });
+      throw Object.assign(new Error("No puedes cancelar esta cita: debe ser tuya, estar programada y faltarle al menos dos días"), { statusCode: 409 });
     }
     this.publicar("cita.cancelada", { ...cita, actor: `paciente:${pacienteId}` });
+    return cita;
+  }
+
+  async marcarInasistencia(id, profesionalId, actor) {
+    const cita = await this.citaRepository.marcarInasistencia(id, profesionalId, actor);
+    if (this.eventBus) this.eventBus.emit("cita.inasistencia", cita);
     return cita;
   }
 
@@ -203,44 +209,8 @@ export class CitaService {
   async franjasReprogramacion(id, fecha) {
     const cita = await this.citaRepository.buscarPorId(id);
     if (!cita) throw Object.assign(new Error("Cita no encontrada"), { statusCode: 404 });
-    if (!["PROGRAMADA", "CONFIRMADA"].includes(cita.estado)) throw Object.assign(new Error("La cita ya no admite reprogramación"), { statusCode: 409 });
+    if (cita.estado !== "PROGRAMADA") throw Object.assign(new Error("La cita ya no admite reprogramación"), { statusCode: 409 });
     return this.disponibilidadService.obtenerFranjasDisponibles({ profesionalId: cita.profesional_id, fecha, excluirCitaId: id });
   }
 
-    async confirmar(id, actor) {
-    const cita =
-      await this.citaRepository.buscarPorId(id);
-
-    if (!cita) {
-      throw new Error("Cita no encontrada");
-    }
-
-    if (cita.estado === EstadoCita.CONFIRMADA) {
-      throw new Error(
-        "La cita ya se encuentra confirmada"
-      );
-    }
-
-    if (cita.estado !== EstadoCita.PROGRAMADA) {
-      throw new Error(
-        "Solo se pueden confirmar citas programadas"
-      );
-    }
-
-    const actualizada =
-      await this.citaRepository.actualizarEstado(
-        id,
-        EstadoCita.CONFIRMADA,
-        actor
-      );
-
-    if (this.eventBus) {
-      this.eventBus.emit(
-        "cita.confirmada",
-        actualizada
-      );
-    }
-
-    return actualizada;
-  }
 }

@@ -33,6 +33,22 @@ test("edita la cuenta propia en Keycloak sin permitir cambiar su rol", async () 
   assert.equal(llamadas[0][0], "keycloak");
   await assert.rejects(() => service.guardarCuentaKeycloakPropia(1, { ...datos, rol: "AGENDADOR" }, "admin"), /propio rol/);
 });
+test("un administrador actualiza una cuenta existente sin permitir cambiar su rol", async () => {
+  const llamadas = [];
+  const service = new AdminService({
+    repository: {
+      cuentaKeycloakEditable: async () => ({ id: 7, username: "paciente1", keycloak_subject: "sub-paciente", rol: "PACIENTE" }),
+      actualizarCuentaKeycloak: async (...args) => { llamadas.push(["local", ...args]); return { id: 7 }; }
+    },
+    passwordService: {},
+    keycloakClient: { actualizarUsuario: async (...args) => llamadas.push(["keycloak", ...args]) }
+  });
+  const datos = { username: "paciente1", nombre: "Juan", apellido: "Pérez", numeroDocumento: "99990001", email: "paciente1@example.test", rol: "PACIENTE", password: "clave-segura" };
+
+  await service.guardarCuentaKeycloak(7, datos, "administrador1");
+  assert.deepEqual(llamadas.map(([origen]) => origen), ["keycloak", "local"]);
+  await assert.rejects(() => service.guardarCuentaKeycloak(7, { ...datos, rol: "AGENDADOR" }, "administrador1"), /cambiar el rol/);
+});
 test("cambia el estado de una cuenta sin depender de Keycloak", async () => {
   const llamadas = [];
   const service = new AdminService({

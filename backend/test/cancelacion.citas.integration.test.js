@@ -57,7 +57,7 @@ test("integración PostgreSQL: cancelación de citas por paciente y agendador", 
       (3,1,1,$2,'09:00','09:30','PROGRAMADA'),
       (4,1,1,$4,'09:00','09:30','PROGRAMADA'),
       (5,1,1,$1,'09:30','10:00','ATENDIDA'),
-      (6,1,1,$1,'11:00','11:30','CONFIRMADA'),
+      (6,1,1,$1,'11:00','11:30','PROGRAMADA'),
       (7,1,1,$3,'00:00','00:30','PROGRAMADA')
     `, [fechaValida, fechaCercana, fechaLimite, fechaPasada]);
 

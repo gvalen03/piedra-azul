@@ -20,7 +20,7 @@ function repositorio(cita, fallaInsert = false, previo = false) {
   return { repo: new HistorialRepository({ connect: async () => client }), llamadas };
 }
 test("guarda control y estado en una misma transacción", async () => {
-  const { repo, llamadas } = repositorio({ paciente_id: 8, estado: "CONFIRMADA", iniciada: true });
+  const { repo, llamadas } = repositorio({ paciente_id: 8, estado: "PROGRAMADA", iniciada: true });
   await repo.registrarAtencion(3, 7, datos);
   assert.match(llamadas[1][0], /profesional_id=\$2 FOR UPDATE/);
   assert.deepEqual(llamadas[1][1], [3, 7]);
@@ -29,7 +29,7 @@ test("guarda control y estado en una misma transacción", async () => {
   assert.ok(insert < update);
   assert.deepEqual(llamadas.slice(-2).map(x => x[0]), ["COMMIT", "release"]);
 });
-for (const [cita, estado] of [[null, 404], [{ estado: "CANCELADA", iniciada: true }, 409], [{ estado: "ATENDIDA", iniciada: true }, 409], [{ estado: "CONFIRMADA", iniciada: false }, 409]]) {
+for (const [cita, estado] of [[null, 404], [{ estado: "CANCELADA", iniciada: true }, 409], [{ estado: "ATENDIDA", iniciada: true }, 409], [{ estado: "PROGRAMADA", iniciada: false }, 409]]) {
   test(`rechaza atención inválida ${JSON.stringify(cita)}`, async () => {
     const { repo, llamadas } = repositorio(cita);
     await assert.rejects(repo.registrarAtencion(3, 7, datos), { statusCode: estado });
@@ -44,7 +44,7 @@ test("no finaliza cita si falla la escritura del control", async () => {
   assert.deepEqual(llamadas.slice(-2).map(x => x[0]), ["ROLLBACK", "release"]);
 });
 test("rechaza una segunda atención aunque exista un estado inconsistente", async () => {
-  const { repo } = repositorio({ estado: "CONFIRMADA", iniciada: true }, false, true);
+  const { repo } = repositorio({ estado: "PROGRAMADA", iniciada: true }, false, true);
   await assert.rejects(repo.registrarAtencion(3, 7, datos), { statusCode: 409 });
 });
 test("servicio normaliza campos y exige contenido", async () => {

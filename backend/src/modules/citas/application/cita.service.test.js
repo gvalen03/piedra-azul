@@ -135,62 +135,11 @@ test(
   }
 );
 
-test(
-  "confirmar cambia una cita programada a confirmada",
-  async () => {
-    const citaRepository = {
-      buscarPorId: async () => ({
-        id: 1,
-        estado: "PROGRAMADA"
-      }),
-
-      actualizarEstado: async (id, estado) => ({
-        id,
-        estado
-      })
-    };
-
-    const service = new CitaService({
-      citaRepository,
-      disponibilidadService: {},
-      eventBus: null
-    });
-
-    const cita = await service.confirmar(1);
-
-    assert.equal(cita.id, 1);
-    assert.equal(cita.estado, "CONFIRMADA");
-  }
-);
-
-test(
-  "confirmar rechaza una cita que ya esta confirmada",
-  async () => {
-    const citaRepository = {
-      buscarPorId: async () => ({
-        id: 1,
-        estado: "CONFIRMADA"
-      })
-    };
-
-    const service = new CitaService({
-      citaRepository,
-      disponibilidadService: {},
-      eventBus: null
-    });
-
-    await assert.rejects(
-      () => service.confirmar(1),
-      /ya se encuentra confirmada/
-    );
-  }
-);
-
 test("cancelarPorPaciente exige justificación y delega una cancelación válida", async () => {
   const llamadas = [];
   const service = new CitaService({
     citaRepository: { cancelarPorPaciente: async (...args) => { llamadas.push(args); return { id: args[0], estado: "CANCELADA" }; } },
-    disponibilidadService: {}, eventBus: null
+    disponibilidadService : {}, eventBus: null
   });
   await assert.rejects(() => service.cancelarPorPaciente(1, 2, "   "), { statusCode: 400 });
   assert.deepEqual(await service.cancelarPorPaciente(1, 2, "  Viaje imprevisto  "), { id: 1, estado: "CANCELADA" });
@@ -202,6 +151,7 @@ test("cancelarPorPaciente rechaza citas que no cumplen la regla de dos días", a
   await assert.rejects(() => service.cancelarPorPaciente(1, 2, "No podré asistir"), { statusCode: 409 });
 });
 
+<<<<<<< HEAD
 test("obtenerReporteAnual valida el año y delega al repositorio", async () => {
   const llamadas = [];
   const service = new CitaService({
@@ -209,12 +159,22 @@ test("obtenerReporteAnual valida el año y delega al repositorio", async () => {
       obtenerReporteAnual: async (...args) => {
         llamadas.push(args);
         return [];
+=======
+test("marcarInasistencia delega exclusivamente la cita y el profesional recibidos", async () => {
+  const llamadas = [];
+  const service = new CitaService({
+    citaRepository: {
+      marcarInasistencia: async (...args) => {
+        llamadas.push(args);
+        return { id: args[0], estado: "INASISTENCIA" };
+>>>>>>> feature/agendador
       }
     },
     disponibilidadService: {},
     eventBus: null
   });
 
+<<<<<<< HEAD
   assert.deepEqual(
     await service.obtenerReporteAnual("2026", 18),
     { anio: 2026, profesionales: [] }
@@ -228,4 +188,11 @@ test("obtenerReporteAnual valida el año y delega al repositorio", async () => {
     );
   }
   assert.equal(llamadas.length, 1);
+=======
+  assert.deepEqual(await service.marcarInasistencia(15, 4, "profesional-4"), {
+    id: 15,
+    estado: "INASISTENCIA"
+  });
+  assert.deepEqual(llamadas, [[15, 4, "profesional-4"]]);
+>>>>>>> feature/agendador
 });

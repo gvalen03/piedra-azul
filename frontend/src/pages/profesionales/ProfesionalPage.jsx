@@ -5,15 +5,16 @@ import { A, useNavigate } from "@solidjs/router";
 import { apiFetch } from "../../services/api.js";
 import { descargarCsvAgenda } from "../../services/descarga-csv.js";
 import { useAuth } from "../../stores/auth.store.js";
+import Paginacion from "../../components/common/Paginacion.jsx";
 import "../../styles/modules/medico.css";
 
 const hoy = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
 };
-const estados = { PROGRAMADA: "Programada", CONFIRMADA: "Confirmada", ATENDIDA: "Atendida", CANCELADA: "Cancelada" };
+const estados = { PROGRAMADA: "Programada", ATENDIDA: "Atendida", CANCELADA: "Cancelada", INASISTENCIA: "Inasistencia" };
 const nombre = (cita) => `${cita.paciente_nombre} ${cita.paciente_apellido}`;
 const hora = (valor) => valor?.slice(0, 5) || "—";
+const TAMANO_PAGINA = 8;
 
 function ProfessionalPage() {
   const [vista, setVista] = createSignal("agenda");
@@ -25,6 +26,7 @@ function ProfessionalPage() {
   const [citas, setCitas] = createSignal([]);
   const [estado, setEstado] = createSignal("");
   const [busqueda, setBusqueda] = createSignal("");
+  const [pagina, setPagina] = createSignal(1);
   const [seleccion, setSeleccion] = createSignal(null);
   const [cargando, setCargando] = createSignal(false);
   const [error, setError] = createSignal("");
@@ -35,9 +37,14 @@ function ProfessionalPage() {
     (!estado() || cita.estado === estado()) &&
     `${nombre(cita)} ${cita.paciente_documento}`.toLocaleLowerCase().includes(busqueda().trim().toLocaleLowerCase())
   ));
+  const totalPaginas = createMemo(() => Math.max(1, Math.ceil(visibles().length / TAMANO_PAGINA)));
+  const citasPaginadas = createMemo(() => {
+    const paginaActual = Math.min(pagina(), totalPaginas());
+    return visibles().slice((paginaActual - 1) * TAMANO_PAGINA, paginaActual * TAMANO_PAGINA);
+  });
   const consultar = async () => {
     const actual = ++solicitud;
-    setError(""); setCitas([]); setSeleccion(null);
+    setError(""); setCitas([]); setSeleccion(null); setPagina(1);
     if (!fecha()) { setCargando(false); setError("Selecciona una fecha para consultar tu agenda."); return; }
     setCargando(true);
     try {
@@ -71,6 +78,21 @@ function ProfessionalPage() {
       setExportando(false);
     }
   };
+  const marcarInasistencia = async cita => {
+    if (guardandoAtencion()) return;
+    setGuardandoAtencion(true); setError(""); setAviso("");
+    try {
+      const response = await apiFetch(`/citas/mi-agenda/${cita.id}/inasistencia`, { method: "PATCH" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "No se pudo registrar la inasistencia.");
+      setAviso(`La cita de ${nombre(cita)} quedó marcada como inasistencia.`);
+      await consultar();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setGuardandoAtencion(false);
+    }
+  };
   onMount(consultar);
 
   return (
@@ -95,17 +117,17 @@ function ProfessionalPage() {
         </section>
         <Show when={errorCsv()}><div class="medico-error" role="alert">{errorCsv()}</div></Show>
         <div class="medico-stats">
-          <For each={[["Citas del día", null], ["Por atender", "pendientes"], ["Atendidas", "ATENDIDA"]]}>{([label, filtro]) => <div class="medico-stat"><span>{label}</span><strong>{cargando() || error() ? "—" : citas().filter(c => !filtro || (filtro === "pendientes" ? ["PROGRAMADA", "CONFIRMADA"].includes(c.estado) : c.estado === filtro)).length}</strong><small>En la fecha seleccionada</small></div>}</For>
+          <For each={[["Citas del día", null], ["Por atender", "pendientes"], ["Atendidas", "ATENDIDA"]]}>{([label, filtro]) => <div class="medico-stat"><span>{label}</span><strong>{cargando() || error() ? "—" : citas().filter(c => !filtro || (filtro === "pendientes" ? c.estado === "PROGRAMADA" : c.estado === filtro)).length}</strong><small>En la fecha seleccionada</small></div>}</For>
         </div>
         <Show when={error()}><div class="medico-error" role="alert">{error()} <button class="medico-outline" onClick={consultar}>Reintentar</button></div></Show>
         <div class="medico-grid">
           <section class="medico-card" aria-labelledby="agenda-title" aria-busy={cargando()}>
             <div class="medico-card-header"><span class="medico-icon" aria-hidden="true">☷</span><div><h2 id="agenda-title">Mis citas</h2><p>Consulta los pacientes y horarios de tu jornada.</p></div></div>
-            <div class="medico-filters"><div><label for="agenda-busqueda">Buscar paciente</label><input id="agenda-busqueda" type="search" placeholder="Nombre o documento" value={busqueda()} onInput={e => setBusqueda(e.currentTarget.value)} /></div><div><label for="agenda-estado">Estado</label><select id="agenda-estado" value={estado()} onChange={e => setEstado(e.currentTarget.value)}><option value="">Todos los estados</option><For each={Object.entries(estados)}>{([value, label]) => <option value={value}>{label}</option>}</For></select></div></div>
+            <div class="medico-filters"><div><label for="agenda-busqueda">Buscar paciente</label><input id="agenda-busqueda" type="search" placeholder="Nombre o documento" value={busqueda()} onInput={e => { setBusqueda(e.currentTarget.value); setPagina(1); }} /></div><div><label for="agenda-estado">Estado</label><select id="agenda-estado" value={estado()} onChange={e => { setEstado(e.currentTarget.value); setPagina(1); }}><option value="">Todos los estados</option><For each={Object.entries(estados)}>{([value, label]) => <option value={value}>{label}</option>}</For></select></div></div>
             <Show when={!cargando()} fallback={<p class="medico-empty" role="status">Cargando tu agenda…</p>}>
               <Show when={!error()}>
                 <Show when={visibles().length} fallback={<div class="medico-empty"><span class="medico-icon" aria-hidden="true">▦</span><h3>{citas().length ? "Sin coincidencias" : "Tu agenda tiene espacio"}</h3><p>{citas().length ? "Prueba con otro nombre, documento o estado." : "No tienes citas registradas para esta fecha."}</p></div>}>
-                  <ul class="medico-appointments"><For each={visibles()}>{cita => <li><button disabled={guardandoAtencion()} class="medico-appointment" aria-pressed={seleccion()?.id === cita.id} onClick={() => setSeleccion(cita)}><span class="medico-time">{hora(cita.hora_inicio)}<small>{hora(cita.hora_fin)}</small></span><span class="medico-patient"><strong>{nombre(cita)}</strong><small>Documento: {cita.paciente_documento}</small></span><span class={`medico-badge estado-${cita.estado.toLowerCase()}`}>{estados[cita.estado] || cita.estado}</span><span aria-hidden="true">→</span></button></li>}</For></ul>
+                  <ul class="medico-appointments"><For each={citasPaginadas()}>{cita => <li><button disabled={guardandoAtencion()} class="medico-appointment" aria-pressed={seleccion()?.id === cita.id} onClick={() => setSeleccion(cita)}><span class="medico-time">{hora(cita.hora_inicio)}<small>{hora(cita.hora_fin)}</small></span><span class="medico-patient"><strong>{nombre(cita)}</strong><small>Documento: {cita.paciente_documento}</small></span><span class={`medico-badge estado-${cita.estado.toLowerCase()}`}>{estados[cita.estado] || cita.estado}</span><span aria-hidden="true">→</span></button></li>}</For></ul><Paginacion etiqueta="Paginación de la agenda" pagina={Math.min(pagina(), totalPaginas())} totalPaginas={totalPaginas()} onCambiar={setPagina} />
                 </Show>
               </Show>
             </Show>
@@ -113,6 +135,7 @@ function ProfessionalPage() {
           <aside class="medico-card medico-detail" aria-labelledby="detalle-title">
             <div class="medico-card-header"><span class="medico-icon" aria-hidden="true">＋</span><div><h2 id="detalle-title">Detalle de la cita</h2><p>La información para tu próximo encuentro.</p></div></div>
             <div aria-live="polite"><Show keyed when={seleccion()} fallback={<div class="medico-empty"><span class="medico-icon" aria-hidden="true">▤</span><h3>Cada atención empieza aquí</h3><p>Selecciona una cita de tu agenda para ver la información del paciente.</p></div>}>{cita => <div class="medico-detail-body"><span class="medico-eyebrow">PACIENTE</span><h3>{nombre(cita)}</h3><dl><dt>Documento</dt><dd>{cita.paciente_documento}</dd><dt>Fecha</dt><dd>{new Intl.DateTimeFormat("es-CO", { dateStyle: "long" }).format(new Date(`${fecha()}T12:00:00`))}</dd><dt>Horario</dt><dd>{hora(cita.hora_inicio)} – {hora(cita.hora_fin)}</dd><dt>Estado</dt><dd>{estados[cita.estado] || cita.estado}</dd><dt>Motivo de consulta</dt><dd class="medico-reason">{cita.motivo || "No se registró un motivo de consulta."}</dd></dl><AtencionProfesional cita={cita} onBusy={setGuardandoAtencion} onSaved={async () => { setAviso("Atención registrada. La cita quedó marcada como atendida."); await consultar(); }} />
+            <Show when={cita.estado === "PROGRAMADA" && fecha() <= hoy()}><button class="medico-outline" disabled={guardandoAtencion()} onClick={() => marcarInasistencia(cita)}>Marcar inasistencia</button></Show>
             <button disabled={guardandoAtencion()} class="medico-outline" onClick={() => setSeleccion(null)}>Cerrar detalle</button></div>}</Show></div>
           </aside>
         </div>

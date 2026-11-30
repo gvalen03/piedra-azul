@@ -70,7 +70,7 @@ export const agendarCitaSchema = {
   }
 };
 
-export const confirmarCitaSchema = {
+export const citaIdSchema = {
   params: {
     type: "object",
     required: ["id"],
@@ -83,7 +83,7 @@ export const confirmarCitaSchema = {
 };
 
 export const cancelarCitaPacienteSchema = {
-  params: confirmarCitaSchema.params,
+  params: citaIdSchema.params,
   body: {
     type: "object",
     additionalProperties: false,
