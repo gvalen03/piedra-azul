@@ -200,6 +200,8 @@ export class CitaRepository {
     return result.rows;
   }
 
+  // RF-07 + CR-03: citas por mes y profesional, separadas por estado.
+  // citasPorMes conserva el total (todas las citas) por compatibilidad.
   async obtenerReporteAnual(anio, profesionalId = null) {
     const result = await this.db.query(
       `
@@ -208,7 +210,11 @@ export class CitaRepository {
         pe.nombre,
         pe.apellido,
         EXTRACT(MONTH FROM c.fecha)::integer AS mes,
-        COUNT(c.id)::integer AS cantidad
+        COUNT(c.id)::integer AS cantidad,
+        COUNT(c.id) FILTER (WHERE c.estado = 'ATENDIDA')::integer AS atendidas,
+        COUNT(c.id) FILTER (WHERE c.estado = 'CANCELADA')::integer AS canceladas,
+        COUNT(c.id) FILTER (WHERE c.estado = 'NO_ASISTIO')::integer AS no_asistio,
+        COUNT(c.id) FILTER (WHERE c.estado IN ('PROGRAMADA', 'CONFIRMADA'))::integer AS pendientes
       FROM citas c
       JOIN profesionales pr ON pr.id = c.profesional_id
       JOIN personas pe ON pe.id = pr.persona_id
@@ -221,6 +227,7 @@ export class CitaRepository {
       [anio, profesionalId]
     );
 
+    const estados = { atendidas: "atendidas", canceladas: "canceladas", noAsistio: "no_asistio", pendientes: "pendientes" };
     const profesionales = new Map();
     for (const row of result.rows) {
       const profesionalId = Number(row.profesional_id);
@@ -232,14 +239,22 @@ export class CitaRepository {
           nombre: row.nombre,
           apellido: row.apellido,
           citasPorMes: Array(12).fill(0),
-          totalAnual: 0
+          totalAnual: 0,
+          porEstado: Object.fromEntries(Object.keys(estados).map(clave => [clave, Array(12).fill(0)])),
+          totalesPorEstado: Object.fromEntries(Object.keys(estados).map(clave => [clave, 0]))
         };
         profesionales.set(profesionalId, profesional);
       }
 
+      const mes = Number(row.mes) - 1;
       const cantidad = Number(row.cantidad);
-      profesional.citasPorMes[Number(row.mes) - 1] = cantidad;
+      profesional.citasPorMes[mes] = cantidad;
       profesional.totalAnual += cantidad;
+      for (const [clave, columna] of Object.entries(estados)) {
+        const valor = Number(row[columna] ?? 0);
+        profesional.porEstado[clave][mes] = valor;
+        profesional.totalesPorEstado[clave] += valor;
+      }
     }
 
     return [...profesionales.values()];
