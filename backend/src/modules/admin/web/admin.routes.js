@@ -13,7 +13,7 @@ export async function adminRoutes(app) {
     app.get("/usuarios", async () => app.adminRepository.listarCuentasAcceso());
     app.post("/usuarios", { schema: { body: aprovisionarUsuarioSchema } }, app.aprovisionamientoController.aprovisionar);
     app.put("/usuarios/:id", { schema: { body: editarCuentaKeycloakSchema, params: idParams } }, request =>
-      app.adminService.guardarCuentaKeycloakPropia(request.params.id, request.body, request.user.sub));
+      app.adminService.guardarCuentaKeycloak(request.params.id, request.body, request.user.sub));
     app.patch("/usuarios/:id/estado", { schema: { body: estadoSchema, params: idParams } }, request =>
       app.adminService.cambiarEstadoCuentaKeycloak(request.params.id, request.body.activo, request.user.sub));
   }

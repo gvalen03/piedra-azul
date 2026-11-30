@@ -110,13 +110,24 @@ export class AdminRepository {
     if (!cuenta.keycloak_subject) throw fallo("La cuenta no está vinculada a Keycloak", 409);
     return cuenta;
   }
+  async cuentaKeycloakEditable(id) {
+    const result = await this.db.query(`SELECT u.id, u.username, u.keycloak_subject, provision.rol
+      FROM usuarios u LEFT JOIN LATERAL (SELECT rol FROM aprovisionamientos_usuarios ap
+        WHERE ap.username=u.username AND ap.estado='COMPLETADO' ORDER BY ap.id DESC LIMIT 1) provision ON TRUE
+      WHERE u.id=$1`, [id]);
+    const cuenta = result.rows[0];
+    if (!cuenta) throw fallo("Cuenta no encontrada", 404);
+    if (!cuenta.keycloak_subject) throw fallo("La cuenta no está vinculada a Keycloak", 409);
+    if (!cuenta.rol) throw fallo("La cuenta no tiene un rol de aplicación registrado", 409);
+    return cuenta;
+  }
   async actualizarCuentaKeycloakPropia(id, datos, actor) {
     return this.transaccion(async client => {
       await this.verificarActor(client, actor);
       const previo = (await client.query(`SELECT u.id, u.username, u.keycloak_subject, provision.rol
         FROM usuarios u LEFT JOIN LATERAL (SELECT rol FROM aprovisionamientos_usuarios ap
           WHERE ap.username=u.username AND ap.estado='COMPLETADO' ORDER BY ap.id DESC LIMIT 1) provision ON TRUE
-        WHERE u.id=$1 FOR UPDATE`, [id])).rows[0];
+        WHERE u.id=$1 FOR UPDATE OF u`, [id])).rows[0];
       if (!previo) throw fallo("Cuenta no encontrada", 404);
       if (previo.username !== actor) throw fallo("Solo puedes editar tu propia cuenta desde PiedraAzul", 403);
       if (datos.rol !== previo.rol) throw fallo("No puedes cambiar tu propio rol desde administración", 403);
@@ -124,6 +135,25 @@ export class AdminRepository {
         WHERE id=(SELECT persona_id FROM usuarios WHERE id=$5)`, [datos.nombre, datos.apellido, datos.numeroDocumento, datos.email, id]);
       await client.query("UPDATE usuarios SET username=$1, updated_at=CURRENT_TIMESTAMP WHERE id=$2", [datos.username, id]);
       await this.auditar(client, "usuarios", id, datos.username, "ACTUALIZADO");
+      return { id: Number(id), username: datos.username, nombre: datos.nombre, apellido: datos.apellido, email: datos.email, rol: previo.rol };
+    });
+  }
+  async actualizarCuentaKeycloak(id, datos, actor) {
+    return this.transaccion(async client => {
+      await this.verificarActor(client, actor);
+      const previo = (await client.query(`SELECT u.id, u.username, u.keycloak_subject, provision.rol
+        FROM usuarios u LEFT JOIN LATERAL (SELECT rol FROM aprovisionamientos_usuarios ap
+          WHERE ap.username=u.username AND ap.estado='COMPLETADO' ORDER BY ap.id DESC LIMIT 1) provision ON TRUE
+        WHERE u.id=$1 FOR UPDATE OF u`, [id])).rows[0];
+      if (!previo) throw fallo("Cuenta no encontrada", 404);
+      if (!previo.keycloak_subject) throw fallo("La cuenta no está vinculada a Keycloak", 409);
+      if (!previo.rol) throw fallo("La cuenta no tiene un rol de aplicación registrado", 409);
+      if (datos.rol !== previo.rol) throw fallo("No puedes cambiar el rol de una cuenta desde esta edición", 403);
+      await client.query(`UPDATE personas SET nombre=$1, apellido=$2, numero_documento=$3, email=$4, updated_at=CURRENT_TIMESTAMP
+        WHERE id=(SELECT persona_id FROM usuarios WHERE id=$5)`, [datos.nombre, datos.apellido, datos.numeroDocumento, datos.email, id]);
+      await client.query("UPDATE usuarios SET username=$1, updated_at=CURRENT_TIMESTAMP WHERE id=$2", [datos.username, id]);
+      await client.query("UPDATE aprovisionamientos_usuarios SET username=$1, updated_at=CURRENT_TIMESTAMP WHERE keycloak_subject=$2 AND estado='COMPLETADO'", [datos.username, previo.keycloak_subject]);
+      await this.auditar(client, "usuarios", id, actor, "ACTUALIZADO");
       return { id: Number(id), username: datos.username, nombre: datos.nombre, apellido: datos.apellido, email: datos.email, rol: previo.rol };
     });
   }
