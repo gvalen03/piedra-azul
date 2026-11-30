@@ -1,4 +1,5 @@
 import AtencionProfesional from "../../components/profesionales/AtencionProfesional.jsx";
+import ReporteCitas from "../../components/reportes/ReporteCitas.jsx";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { A, useNavigate } from "@solidjs/router";
 import { apiFetch } from "../../services/api.js";
@@ -83,6 +84,7 @@ function ProfessionalPage() {
         <Show when={aviso()}><p class="disponibilidad-success" role="status">{aviso()}</p></Show>
         <nav class="medico-tabs" aria-label="Secciones del panel">
           <button disabled={guardandoAtencion()} class="medico-outline" aria-pressed={vista() === "agenda"} onClick={() => { setVista("agenda"); consultar(); }}>Mi agenda</button>
+          <button disabled={guardandoAtencion()} class="medico-outline" aria-pressed={vista() === "reporte"} onClick={() => setVista("reporte")}>Reporte de citas</button>
         </nav>
         <Show when={vista() === "agenda"}>
         <section class="medico-toolbar" aria-label="Fecha de la agenda">
@@ -115,6 +117,7 @@ function ProfessionalPage() {
           </aside>
         </div>
         </Show>
+        <Show when={vista() === "reporte"}><ReporteCitas descripcion="Tus citas registradas en cada mes del año elegido." /></Show>
         <footer class="medico-footer">PiedraAzul · Atención y bienestar</footer>
       </main>
     </div>

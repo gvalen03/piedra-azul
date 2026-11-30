@@ -13,6 +13,9 @@ import RegistroPaciente
 import ReprogramarCita
   from "../../components/citas/ReprogramarCita.jsx";
 
+import ReporteCitas
+  from "../../components/reportes/ReporteCitas.jsx";
+
 function CitasPage() {
   const auth = useAuth();
   const navigate = useNavigate();
@@ -536,6 +539,7 @@ function CitasPage() {
         <nav class="agendador-tabs" aria-label="Secciones del agendador">
           <button class="btn citas-btn-outline" disabled={ocupado()} aria-pressed={vista() === "citas"} onClick={() => setVista("citas")}>Gestión de citas</button>
           <button class="btn citas-btn-outline" disabled={ocupado()} aria-pressed={vista() === "pacientes"} onClick={() => setVista("pacientes")}>Registrar paciente</button>
+          <button class="btn citas-btn-outline" disabled={ocupado()} aria-pressed={vista() === "reporte"} onClick={() => setVista("reporte")}>Reporte de citas</button>
         </nav>
         <Show when={mensaje()}>
           <div
@@ -551,6 +555,7 @@ function CitasPage() {
         <Show when={esError()}><button class="btn citas-btn-outline" disabled={ocupado()} onClick={() => ejecutar(async () => { await cargarMedicos(); if (profesionalId() && fecha()) await cargarCitas(); })}>Actualizar datos</button></Show>
         <Show when={ocupado()}><p role="status">Procesando…</p></Show>
         <Show when={vista() === "pacientes"}><RegistroPaciente documento={documentoPaciente()} onBusy={setOcupado} onCancel={() => setVista("citas")} onRegistered={p => { setPaciente(p); setDocumentoPaciente(p.numero_documento); setVista("citas"); setEsError(false); setMensaje("Paciente registrado y seleccionado. Ya puedes agendar su cita."); }} /></Show>
+        <Show when={vista() === "reporte"}><ReporteCitas descripcion="Citas de todos los profesionales en cada mes del año elegido." /></Show>
         <Show when={vista() === "citas"}>
           <fieldset class="agendador-workspace" disabled={ocupado()}>
             <div class="citas-layout">
