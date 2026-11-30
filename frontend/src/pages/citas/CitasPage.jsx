@@ -1,4 +1,5 @@
 import "../../styles/modules/citas.css";
+import { etiquetaEstado } from "../../services/estados-cita.js";
 
 import { A, useNavigate } from "@solidjs/router";
 import { createMemo, createSignal, onCleanup, onMount, For, Show } from "solid-js";
@@ -682,7 +683,7 @@ function CitasPage() {
                             {(cita) => (
                               <li>
                                 <strong>{cita.fecha?.slice(0, 10)} · {cita.hora_inicio?.slice(0, 5)}</strong>
-                                <span>{cita.medico_nombre} {cita.medico_apellido} · {cita.estado}</span>
+                                <span>{cita.medico_nombre} {cita.medico_apellido} · {etiquetaEstado(cita.estado)}</span>
                               </li>
                             )}
                           </For>
@@ -987,7 +988,7 @@ function CitasPage() {
                                     "CONFIRMADA"
                                 }}
                               >
-                                {cita.estado}
+                                {etiquetaEstado(cita.estado)}
                               </span>
                             </div>
 
