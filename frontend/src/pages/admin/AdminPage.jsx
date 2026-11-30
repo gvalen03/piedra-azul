@@ -14,6 +14,15 @@ const secciones = usaKeycloak
   : { usuarios: "Usuarios", profesionales: "Profesionales", pacientes: "Pacientes" };
 const activo = r => r.activo ?? r.estado === "ACTIVO";
 const TAMANO_PAGINA = 10;
+const mensajeLegible = mensaje => {
+  if (/body\/password must NOT have fewer than 8 characters/i.test(mensaje || "")) {
+    return "La contraseña debe tener al menos 8 caracteres.";
+  }
+  if (/body\/genero must be equal to one of the allowed values/i.test(mensaje || "")) {
+    return "Selecciona un género válido.";
+  }
+  return mensaje;
+};
 
 export default function AdminPage() {
   const auth = useAuth(), navigate = useNavigate();
@@ -36,7 +45,7 @@ export default function AdminPage() {
 
   const api = async (path, options) => {
     const res = await apiFetch(`/admin/${path}`, options); const data = await res.json();
-    if (!res.ok) throw new Error(res.status === 401 ? "Tu sesión debe renovarse. Cierra sesión e ingresa nuevamente." : data.message || data.error || "No se pudo completar la operación");
+    if (!res.ok) throw new Error(res.status === 401 ? "Tu sesión debe renovarse. Cierra sesión e ingresa nuevamente." : mensajeLegible(data.message || data.error || "No se pudo completar la operación"));
     return data;
   };
 
@@ -116,7 +125,7 @@ export default function AdminPage() {
         <button class="medico-outline" disabled={busy()} aria-pressed={tipo() === "disponibilidad"} onClick={() => cambiar("disponibilidad")}>Disponibilidad</button>
       </nav>
 
-      <Show when={error()}><div class="medico-error" role="alert">{error()}<button class="medico-outline" disabled={busy()} onClick={actualizar}>Reintentar</button></div></Show>
+      <Show when={error()}><div class="medico-error" role="alert">{error()}</div></Show>
       <Show when={mensaje()}><p class="admin-success" role="status">{mensaje()}</p></Show>
       <Show when={busy()}><p class="admin-help" role="status">Procesando…</p></Show>
       <Show when={tipo() === "disponibilidad"} fallback={<div classList={{ "admin-grid": true, "admin-grid-editor": !!editor() }}>
@@ -127,7 +136,7 @@ export default function AdminPage() {
             <Show when={listo() && !visibles().length}><div class="medico-empty"><h3>{tipo() === "usuarios" ? "Todavía no hay cuentas de acceso" : "No hay registros que coincidan con la búsqueda"}</h3><p>{tipo() === "usuarios" ? "Crea una cuenta para permitir que una persona ingrese al sistema con los permisos correspondientes." : "Prueba con otra búsqueda o crea un registro."}</p></div></Show>
             <ul class="admin-list"><For each={registrosPaginados()}>{r => <li><div class="admin-record"><div><strong>{r.nombre} {r.apellido || ""}</strong><small>{tipo() === "usuarios" ? `${r.username} · ${roles[r.rol]}` : `Documento: ${r.numero_documento}`}</small><small>{r.email || "Sin correo registrado"}</small><Show when={tipo() === "usuarios" && ["MEDICO_TERAPISTA", "PACIENTE"].includes(r.rol)}><small>Perfil: {perfilNombre(r)}</small></Show></div><span class={`medico-badge ${activo(r) ? "estado-atendida" : "estado-cancelada"}`}>{activo(r) ? "Activo" : "Inactivo"}</span></div><Show when={tipo() === "usuarios" && Number(r.id) === Number(auth.user()?.usuarioId)} fallback={<div class="admin-actions"><button class="medico-outline" disabled={busy()} onClick={() => setEditor({ registro:r })}>Editar</button><button class={`medico-outline ${activo(r) ? "admin-action-deactivate" : "admin-action-activate"}`} disabled={busy()} onClick={() => cambiarEstado(r)}>{activo(r) ? "Desactivar" : "Activar"}</button><button class="medico-outline" disabled={busy()} onClick={() => eliminar(r)}>Eliminar</button></div>}><div class="admin-actions"><button class="medico-outline" disabled={busy()} onClick={() => setEditor({ registro:r })}>Editar</button></div><small class="admin-help">No puedes cambiar tu propio rol, desactivar ni eliminar tu cuenta.</small></Show></li>}</For></ul><Paginacion etiqueta="Paginación de registros" pagina={Math.min(pagina(), totalPaginas())} totalPaginas={totalPaginas()} onCambiar={setPagina} />
           </div></section>
-        <Show keyed when={editor()}>{ed => <AdminEditor tipo={tipo()} keycloak={usaKeycloak} esCuentaPropia={tipo() === "usuarios" && Number(ed.registro?.id) === Number(auth.user()?.usuarioId)} registro={ed.registro} profesionales={datos().profesionales} pacientes={datos().pacientes} busy={busy()} onSave={guardar} onClose={() => setEditor(null)} />}</Show>
+        <Show keyed when={editor()}>{ed => <AdminEditor tipo={tipo()} keycloak={usaKeycloak} esCuentaPropia={tipo() === "usuarios" && Number(ed.registro?.id) === Number(auth.user()?.usuarioId)} registro={ed.registro} profesionales={datos().profesionales} pacientes={datos().pacientes} cuentas={datos().usuarios} busy={busy()} onSave={guardar} onCuentaExistente={cuenta => { setError(""); setMensaje("El perfil ya tiene una cuenta. Se cargaron sus datos para editarla."); setEditor({ registro: cuenta }); }} onClose={() => setEditor(null)} />}</Show>
       </div>}>
         <DisponibilidadAdmin profesionales={datos().profesionales} />
       </Show>

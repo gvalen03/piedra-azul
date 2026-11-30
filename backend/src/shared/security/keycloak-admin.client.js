@@ -1,5 +1,13 @@
 const fallo = (message, statusCode = 502) => Object.assign(new Error(message), { statusCode });
 
+function mensajeConsultaUsuarios(status) {
+  if (status === 401) return "Piedra Azul no pudo identificarse ante Keycloak. Revisa el secreto de la cuenta de servicio.";
+  if (status === 403) return "Keycloak no autorizó a Piedra Azul para consultar cuentas. Revisa los permisos de la cuenta de servicio.";
+  if (status === 404) return "No se encontró la configuración de Keycloak indicada para Piedra Azul.";
+  if (status >= 500) return "Keycloak no está disponible en este momento. Intenta de nuevo en unos minutos.";
+  return "No fue posible consultar usuarios en Keycloak.";
+}
+
 export class KeycloakAdminClient {
   constructor({ issuer, clientId, clientSecret, fetchImpl = fetch }) {
     const url = new URL(issuer);
@@ -35,7 +43,7 @@ export class KeycloakAdminClient {
 
   async buscarUsuario(username) {
     const response = await this.request(`/users?username=${encodeURIComponent(username)}&exact=true`);
-    if (!response.ok) throw fallo("No fue posible consultar usuarios en Keycloak");
+    if (!response.ok) throw fallo(mensajeConsultaUsuarios(response.status));
     return (await response.json()).find(usuario => usuario.username === username) ?? null;
   }
 

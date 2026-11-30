@@ -135,57 +135,6 @@ test(
   }
 );
 
-test(
-  "confirmar cambia una cita programada a confirmada",
-  async () => {
-    const citaRepository = {
-      buscarPorId: async () => ({
-        id: 1,
-        estado: "PROGRAMADA"
-      }),
-
-      actualizarEstado: async (id, estado) => ({
-        id,
-        estado
-      })
-    };
-
-    const service = new CitaService({
-      citaRepository,
-      disponibilidadService: {},
-      eventBus: null
-    });
-
-    const cita = await service.confirmar(1);
-
-    assert.equal(cita.id, 1);
-    assert.equal(cita.estado, "CONFIRMADA");
-  }
-);
-
-test(
-  "confirmar rechaza una cita que ya esta confirmada",
-  async () => {
-    const citaRepository = {
-      buscarPorId: async () => ({
-        id: 1,
-        estado: "CONFIRMADA"
-      })
-    };
-
-    const service = new CitaService({
-      citaRepository,
-      disponibilidadService: {},
-      eventBus: null
-    });
-
-    await assert.rejects(
-      () => service.confirmar(1),
-      /ya se encuentra confirmada/
-    );
-  }
-);
-
 test("cancelarPorPaciente exige justificación y delega una cancelación válida", async () => {
   const llamadas = [];
   const service = new CitaService({

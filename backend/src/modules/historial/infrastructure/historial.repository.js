@@ -25,7 +25,7 @@ export class HistorialRepository {
         FROM citas WHERE id=$1 AND profesional_id=$2 FOR UPDATE`, [citaId, profesionalId]);
       const cita = result.rows[0];
       if (!cita) throw fallo("Cita no encontrada", 404);
-      if (!["PROGRAMADA", "CONFIRMADA"].includes(cita.estado)) throw fallo("La cita ya fue atendida o está cancelada", 409);
+      if (cita.estado !== "PROGRAMADA") throw fallo("La cita ya fue atendida, cancelada o marcada como inasistencia", 409);
       if (!cita.iniciada) throw fallo("La atención solo puede registrarse desde la hora de inicio de la cita", 409);
       const previo = await client.query("SELECT id FROM controles_clinicos WHERE cita_id=$1", [citaId]);
       if (previo.rows.length) throw fallo("Esta cita ya tiene una atención registrada", 409);

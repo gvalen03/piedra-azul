@@ -13,7 +13,6 @@ async function appPara(t, user) {
   app.decorate("citaController", {
     consultarPorProfesionalYFecha: async () => ({}),
     agendar: async () => ({}),
-    confirmar: async () => ({}),
     marcarInasistencia: async request => ({ id: Number(request.params.id), profesionalId: request.profesionalId, estado: "INASISTENCIA" })
   });
   await app.register(citaRoutes);
@@ -55,7 +54,7 @@ test("solo el profesional dueño puede marcar una cita como inasistencia", async
   assert.equal((await paciente.inject({ method: "PATCH", url: "/mi-agenda/7/inasistencia" })).statusCode, 403);
 });
 
-test("repositorio impide registrar inasistencia antes del inicio o fuera de la agenda propia", async () => {
+test("repositorio impide registrar inasistencia fuera de la agenda propia o en una fecha futura", async () => {
   const llamadas = [];
   const client = {
     query: async (sql, params) => {
@@ -70,7 +69,8 @@ test("repositorio impide registrar inasistencia antes del inicio o fuera de la a
   await assert.rejects(() => repo.marcarInasistencia(7, 12, "profesional-12"), { statusCode: 409 });
   const [sql, params] = llamadas.find(([query]) => query.trimStart().startsWith("UPDATE citas"));
   assert.match(sql, /profesional_id\s*=\s*\$2/);
-  assert.match(sql, /estado IN \('PROGRAMADA', 'CONFIRMADA'\)/);
+  assert.match(sql, /estado\s*=\s*'PROGRAMADA'/);
+  assert.match(sql, /fecha\s*<=/);
   assert.match(sql, /America\/Bogota/);
   assert.deepEqual(params, [7, 12]);
   assert.equal(llamadas.at(-2)[0], "ROLLBACK");
