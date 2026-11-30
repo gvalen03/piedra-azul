@@ -340,6 +340,26 @@ export class CitaRepository {
     return result.rows[0] ?? null;
   }
 
+  // CR-03: marcar «No asistió». La regla va en el WHERE para que sea atómica
+  // (cita del profesional, pendiente y del día o de días pasados en Colombia).
+  // La auditoría la registra el observador del evento cita.no_asistio.
+  async marcarNoAsistio(id, profesionalId) {
+    const result = await this.db.query(
+      `
+      UPDATE citas
+      SET estado = 'NO_ASISTIO',
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = $1
+        AND profesional_id = $2
+        AND estado IN ('PROGRAMADA', 'CONFIRMADA')
+        AND fecha <= (CURRENT_TIMESTAMP AT TIME ZONE 'America/Bogota')::date
+      RETURNING *
+      `,
+      [id, profesionalId]
+    );
+    return result.rows[0] ?? null;
+  }
+
   // =========================
   // Citas del paciente
   // =========================

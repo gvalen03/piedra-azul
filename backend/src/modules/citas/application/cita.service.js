@@ -1,5 +1,6 @@
 import { Cita } from "../domain/cita.entity.js";
 import { EstadoCita } from "../domain/estado-cita.js";
+import { motivoNoPuedeMarcarNoAsistio } from "../domain/regla-no-asistio.js";
 import { serializarCsv } from "../../../shared/csv/csv.js";
 import {
   PLAZO_POR_DEFECTO_HORAS,
@@ -219,6 +220,19 @@ export class CitaService {
       return fallo("Esta cita ya no se puede cancelar porque no está programada ni confirmada", 409);
     }
     return fallo(`${mensajePlazo(plazoHoras)}. Esta cita ya no cumple el plazo vigente.`, 409);
+  }
+
+  // CR-03: el médico marca que el paciente no llegó a la cita.
+  async marcarNoAsistio(id, profesionalId, actor) {
+    const cita = await this.citaRepository.marcarNoAsistio(id, profesionalId);
+    if (!cita) {
+      const actual = await this.citaRepository.buscarPorId(id);
+      const motivo = motivoNoPuedeMarcarNoAsistio(actual, profesionalId) ??
+        { statusCode: 409, mensaje: "La cita cambió. Actualiza tu agenda." };
+      throw Object.assign(new Error(motivo.mensaje), { statusCode: motivo.statusCode });
+    }
+    this.publicar("cita.no_asistio", { ...cita, actor });
+    return cita;
   }
 
   async reprogramar(id, datos, actor) {
