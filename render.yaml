@@ -1,0 +1,63 @@
+# Blueprint de despliegue (KAN-60). Render crea los dos servicios Docker con plan Free.
+# Los valores con sync: false se piden al crear el Blueprint y no se guardan en Git.
+services:
+  - type: web
+    name: piedra-azul-api
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health/db
+    autoDeploy: false          # el despliegue lo dispara GitHub Actions (deploy-backend.yml)
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3000"
+      - key: AUTH_PROVIDER
+        value: keycloak
+      - key: KEYCLOAK_AUDIENCE
+        value: piedra-azul-api
+      - key: KEYCLOAK_CLIENT_ID
+        value: piedra-azul-api
+      - key: KEYCLOAK_ISSUER          # https://<servicio-keycloak>.onrender.com/realms/piedra-azul
+        sync: false
+      - key: CORS_ORIGINS
+        value: https://gvalen03.github.io
+      - key: DB_HOST                  # host de Neon (…neon.tech)
+        sync: false
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_NAME
+        value: piedra_azul
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SSL
+        value: "true"
+      - key: KEYCLOAK_PROVISIONER_CLIENT_ID
+        value: piedra-azul-provisioner
+      - key: KEYCLOAK_PROVISIONER_CLIENT_SECRET
+        sync: false
+
+  - type: web
+    name: piedra-azul-keycloak
+    runtime: docker
+    plan: free
+    rootDir: backend/keycloak
+    dockerfilePath: ./Dockerfile
+    autoDeploy: false
+    envVars:
+      - key: KC_DB_URL                # jdbc:postgresql://<host-neon>/keycloak?sslmode=require
+        sync: false
+      - key: KC_DB_USERNAME
+        sync: false
+      - key: KC_DB_PASSWORD
+        sync: false
+      - key: KC_HOSTNAME              # https://<servicio-keycloak>.onrender.com
+        sync: false
+      - key: KC_BOOTSTRAP_ADMIN_USERNAME
+        value: admin
+      - key: KC_BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
