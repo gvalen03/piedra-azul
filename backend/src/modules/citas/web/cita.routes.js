@@ -67,6 +67,23 @@ export async function citaRoutes(fastify) {
     return { citas };
   });
 
+  // CR-03: el médico marca «No asistió» en una cita de su agenda.
+  fastify.patch("/mi-agenda/:id/no-asistio", {
+    schema: confirmarCitaSchema,
+    preHandler: [fastify.authenticate, authorize("MEDICO_TERAPISTA")]
+  }, async (request, reply) => {
+    const profesionalId = Number(request.user.profesionalId);
+    if (!Number.isSafeInteger(profesionalId) || profesionalId <= 0) {
+      return reply.code(403).send({ error: "Tu usuario no tiene un profesional asociado. Contacta al administrador." });
+    }
+    try {
+      return await fastify.citaService.marcarNoAsistio(request.params.id, profesionalId, request.user.sub);
+    } catch (error) {
+      if (!error.statusCode) throw error;
+      return reply.code(error.statusCode).send({ error: error.message });
+    }
+  });
+
   fastify.get("/exportar", {
     schema: exportarCitasSchema,
     preValidation: [fastify.authenticate, authorize("AGENDADOR", "MEDICO_TERAPISTA")],
