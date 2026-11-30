@@ -4,6 +4,7 @@ import { useAuth } from "../../stores/auth.store.js";
 import { apiFetch } from "../../services/api.js";
 import AdminEditor, { roles } from "../../components/admin/AdminEditor.jsx";
 import DisponibilidadAdmin from "../../components/admin/DisponibilidadAdmin.jsx";
+import PoliticaCancelacionAdmin from "../../components/admin/PoliticaCancelacionAdmin.jsx";
 import "../../styles/modules/medico.css";
 import "../../styles/modules/admin.css";
 
@@ -106,11 +107,14 @@ export default function AdminPage() {
       <nav class="medico-tabs" aria-label="Secciones de administración">
         <For each={Object.entries(secciones)}>{([key,label]) => <button class="medico-outline" disabled={busy()} aria-pressed={tipo() === key} onClick={() => cambiar(key)}>{label}</button>}</For>
         <button class="medico-outline" disabled={busy()} aria-pressed={tipo() === "disponibilidad"} onClick={() => cambiar("disponibilidad")}>Disponibilidad</button>
+        <button class="medico-outline" disabled={busy()} aria-pressed={tipo() === "politicas"} onClick={() => cambiar("politicas")}>Política de cancelación</button>
       </nav>
 
       <Show when={error()}><div class="medico-error" role="alert">{error()}<button class="medico-outline" disabled={busy()} onClick={actualizar}>Reintentar</button></div></Show>
       <Show when={mensaje()}><p class="admin-success" role="status">{mensaje()}</p></Show>
       <Show when={busy()}><p class="admin-help" role="status">Procesando…</p></Show>
+      <Show when={tipo() === "politicas"}><PoliticaCancelacionAdmin /></Show>
+      <Show when={tipo() !== "politicas"}>
       <Show when={tipo() === "disponibilidad"} fallback={<div classList={{ "admin-grid": true, "admin-grid-editor": !!editor() }}>
         <section class="medico-card"><div class="medico-card-header"><span class="medico-icon" aria-hidden="true">☷</span><div><h2>{secciones[tipo()]}</h2><p>{tipo() === "usuarios" ? "Consulta quién puede ingresar y qué función tiene en el sistema." : "Registra y administra la información de las personas."}</p></div></div>
           <div class="admin-list-body"><div class="admin-actions"><button class="btn btn-primary" disabled={busy() || !listo()} onClick={() => setEditor({ registro:null })}>{tipo() === "usuarios" ? "＋ Crear cuenta" : `Crear ${tipo() === "profesionales" ? "profesional" : "paciente"}`}</button><button class="medico-outline" disabled={busy()} onClick={actualizar}>Actualizar</button></div>
@@ -122,6 +126,7 @@ export default function AdminPage() {
         <Show keyed when={editor()}>{ed => <AdminEditor tipo={tipo()} keycloak={usaKeycloak} esCuentaPropia={tipo() === "usuarios" && Number(ed.registro?.id) === Number(auth.user()?.usuarioId)} registro={ed.registro} profesionales={datos().profesionales} pacientes={datos().pacientes} busy={busy()} onSave={guardar} onClose={() => setEditor(null)} />}</Show>
       </div>}>
         <DisponibilidadAdmin profesionales={datos().profesionales} />
+      </Show>
       </Show>
       <footer class="medico-footer">PiedraAzul · Atención y bienestar</footer>
     </main>
