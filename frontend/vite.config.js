@@ -4,19 +4,20 @@ import solidPlugin from "vite-plugin-solid";
 // Política de seguridad de contenido (hallazgos OWASP ZAP 10038/10020/10021).
 // GitHub Pages no permite cabeceras HTTP propias: la CSP se inyecta como <meta>
 // en el build; vite preview/dev envían además las cabeceras completas.
-function politica(env) {
+function politica(env, enDesarrollo = false) {
   const origen = url => { try { return new URL(url).origin; } catch { return ""; } };
   const conexiones = ["'self'", origen(env.VITE_API_URL), origen(env.VITE_KEYCLOAK_URL)].filter(Boolean);
   return [
-    "default-src 'self'", "script-src 'self'", "style-src 'self'", "img-src 'self' data:",
+    "default-src 'self'", "script-src 'self'", `style-src 'self'${enDesarrollo ? " 'unsafe-inline'" : ""}`, "img-src 'self' data:",
     `connect-src ${[...new Set(conexiones)].join(" ")}`, "frame-src 'self' " + (origen(env.VITE_KEYCLOAK_URL) || ""),
     "object-src 'none'", "base-uri 'self'", "form-action 'self' " + (origen(env.VITE_KEYCLOAK_URL) || "")
   ].map(d => d.trim()).join("; ");
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
   const env = { ...loadEnv(mode, process.cwd(), "VITE_"), ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith("VITE_"))) };
-  const csp = politica(env);
+  // Vite inserta etiquetas <style> durante `npm run dev`; la excepción no llega al build de producción.
+  const csp = politica(env, command === "serve");
   const cabeceras = {
     "Content-Security-Policy": `${csp}; frame-ancestors 'none'`,
     "X-Frame-Options": "DENY",
