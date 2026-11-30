@@ -55,11 +55,13 @@
       "redirectUris": [
         "http://localhost:5173/*",
         "http://localhost:5555/callback",
-        "https://oauth.pstmn.io/v1/callback"
+        "https://oauth.pstmn.io/v1/callback",
+        "https://gvalen03.github.io/piedra-azul/*"
       ],
       "webOrigins": [
         "http://localhost:5173",
-        "http://localhost:5555"
+        "http://localhost:5555",
+        "https://gvalen03.github.io"
       ],
       "defaultClientScopes": [
         "basic",
