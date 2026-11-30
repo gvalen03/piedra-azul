@@ -57,7 +57,7 @@ function ReporteCitas(props) {
           <label for="reporte-vista">Ver</label>
           <select id="reporte-vista" value={vista()} onChange={e => setVista(e.currentTarget.value)}>
             <option value="profesional">Por profesional</option>
-            <option value="estado">Por estado de la cita</option>
+            <option value="estado">Por estado</option>
           </select>
           <button class="btn btn-primary" disabled={cargando()} onClick={consultar}>{cargando() ? "Consultando…" : "Actualizar"}</button>
         </div>
