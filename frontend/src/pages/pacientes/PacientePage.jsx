@@ -10,12 +10,13 @@ const fechaTexto = f => new Intl.DateTimeFormat("es-CO", { dateStyle: "long" }).
 const futuro = c => new Date(`${c.fecha.slice(0,10)}T${c.hora_inicio.slice(0,8)}-05:00`) > new Date();
 const pendiente = c => ["PROGRAMADA", "CONFIRMADA"].includes(c.estado) && futuro(c);
 
-const cumplePlazoCancelacion = c => {
-  const inicio = new Date(`${c.fecha.slice(0,10)}T${c.hora_inicio.slice(0,8)}-05:00`);
-  const horasRestantes = (inicio.getTime() - Date.now()) / (1000 * 60 * 60);
-
-  return horasRestantes >= 48;
-};
+// CR-01: el plazo y los motivos vienen de la configuración del administrador.
+const MOTIVOS_POR_DEFECTO = [
+  { valor: "VIAJE", etiqueta: "Viaje" }, { valor: "SALUD", etiqueta: "Salud" },
+  { valor: "TRABAJO", etiqueta: "Trabajo" }, { valor: "OTRO", etiqueta: "Otro" }
+];
+const horasPara = c => (new Date(`${c.fecha.slice(0,10)}T${c.hora_inicio.slice(0,8)}-05:00`).getTime() - Date.now()) / 3_600_000;
+const textoHoras = h => `${h} ${h === 1 ? "hora" : "horas"}`;
 
 const hoy = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
 export default function PacientePage() {
@@ -26,6 +27,13 @@ export default function PacientePage() {
   const [cancelar, setCancelar] = createSignal(null);
   const [justificacionCancelacion, setJustificacionCancelacion] = createSignal("");
   const [justificacionTocada, setJustificacionTocada] = createSignal(false);
+  const [motivoCancelacion, setMotivoCancelacion] = createSignal("");
+  const [politica, setPolitica] = createSignal({ plazoMinimoHoras: 48, motivos: MOTIVOS_POR_DEFECTO });
+  const cumplePlazoCancelacion = c => horasPara(c) >= politica().plazoMinimoHoras;
+  const requiereDetalle = () => motivoCancelacion() === "OTRO";
+  const solicitudCancelacionValida = () => !!motivoCancelacion() &&
+    (!requiereDetalle() || !!justificacionCancelacion().trim()) && justificacionCancelacion().trim().length <= 1000;
+  const limpiarCancelacion = () => { setCancelar(null); setMotivoCancelacion(""); setJustificacionCancelacion(""); setJustificacionTocada(false); };
 
   const [medico, setMedico] = createSignal(""), [busquedaMedico, setBusquedaMedico] = createSignal(""), [fecha, setFecha] = createSignal(""), [franjas, setFranjas] = createSignal([]), [hora, setHora] = createSignal(""), [motivo, setMotivo] = createSignal(""), [consultado, setConsultado] = createSignal(false);
   const [email, setEmail] = createSignal(""), [telefono, setTelefono] = createSignal(""), [direccion, setDireccion] = createSignal("");
@@ -50,7 +58,8 @@ export default function PacientePage() {
   const asignarPerfil = p => { setPerfil(p); setEmail(p.email || ""); setTelefono(p.telefono || ""); setDireccion(p.direccion || ""); };
   const cargar = () => ejecutar(async () => {
     const resultados = await Promise.allSettled([
-      cargarCitas(), api("/pacientes/me").then(asignarPerfil), api("/profesionales").then(data => setMedicos(data.filter(m => m.activo)))
+      cargarCitas(), api("/pacientes/me").then(asignarPerfil), api("/profesionales").then(data => setMedicos(data.filter(m => m.activo))),
+      api("/configuracion/cancelacion").then(setPolitica)
     ]);
     const fallos = resultados.filter(r => r.status === "rejected");
     if (fallos.length) throw new Error([...new Set(fallos.map(r => r.reason.message))].join(" · "));
@@ -71,26 +80,22 @@ export default function PacientePage() {
     await cargarCitas();
   });
   const cancelarCita = cita => ejecutar(async () => {
-  const justificacion = justificacionCancelacion().trim();
-
-    if (!justificacion || justificacion.length > 1000) {
+    if (!solicitudCancelacionValida()) {
       setJustificacionTocada(true);
       return;
     }
 
     if (!cumplePlazoCancelacion(cita)) {
-      throw new Error("La cita debe cancelarse con al menos 48 horas de anticipación.");
+      throw new Error(`La cita debe cancelarse con al menos ${textoHoras(politica().plazoMinimoHoras)} de anticipación.`);
     }
 
     await api(`/citas/mis-citas/${cita.id}/cancelar`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ justificacion })
+      body: JSON.stringify({ motivo: motivoCancelacion(), ...(justificacionCancelacion().trim() && { detalle: justificacionCancelacion().trim() }) })
     });
 
-    setCancelar(null);
-    setJustificacionCancelacion("");
-    setJustificacionTocada(false);
+    limpiarCancelacion();
     limpiarFranjas();
     await cargarCitas();
     setMensaje("Cita cancelada. El horario vuelve a estar disponible.");
@@ -106,59 +111,54 @@ export default function PacientePage() {
         <div class="medico-stats"><div class="medico-stat"><span>Próximas citas</span><strong>{proximas().length}</strong><small>Encuentros por atender</small></div><div class="medico-stat"><span>Confirmadas</span><strong>{proximas().filter(c => c.estado === "CONFIRMADA").length}</strong><small>Tu asistencia confirmada</small></div><div class="medico-stat"><span>Atenciones registradas</span><strong>{citas().filter(c => c.estado === "ATENDIDA").length}</strong><small>Citas marcadas como atendidas</small></div></div>
         <section class="medico-card"><div class="medico-card-header"><span class="medico-icon" aria-hidden="true">▦</span><div><h2>Mis encuentros</h2><p>Consulta y organiza tus citas médicas.</p></div></div><div class="paciente-body"><div class="paciente-actions"><label for="paciente-filtro">Ver citas<select id="paciente-filtro" value={filtro()} onChange={e => setFiltro(e.currentTarget.value)}><option value="proximas">Próximas</option><option value="anteriores">Anteriores y canceladas</option></select></label><button class="medico-outline" disabled={ocupado()} onClick={() => ejecutar(cargarCitas)}>Actualizar citas</button></div>
           <Show when={!ocupado() && !visibles().length}><div class="medico-empty"><h3>No hay citas en esta sección</h3><p>Cuando reserves una cita, podrás consultarla aquí.</p><button class="medico-outline" onClick={() => cambiarVista("reserva")}>Reservar una cita</button></div></Show>
-          <For each={visibles()}>{c => <article class="paciente-cita"><div><span class={`medico-badge estado-${c.estado.toLowerCase()}`}>{estados[c.estado]}</span><h3>{fechaTexto(c.fecha)} · {c.hora_inicio.slice(0,5)}</h3><p>{c.medico_nombre} {c.medico_apellido}</p><small>Horario: {c.hora_inicio.slice(0,5)} – {c.hora_fin.slice(0,5)} · Hora de Colombia</small><p class="paciente-motivo">{c.motivo || "Sin motivo registrado"}</p></div><Show when={pendiente(c)}><div class="paciente-actions"><Show when={c.estado === "PROGRAMADA"}><button class="btn btn-primary" disabled={ocupado()} onClick={() => confirmarAsistencia(c.id)}>Confirmar asistencia</button></Show><button class="medico-outline" disabled={ocupado()} onClick={() => { setJustificacionCancelacion(""); setJustificacionTocada(false); setCancelar(c.id); }}>Cancelar cita</button></div></Show><Show when={cancelar() === c.id}>
+          <For each={visibles()}>{c => <article class="paciente-cita"><div><span class={`medico-badge estado-${c.estado.toLowerCase()}`}>{estados[c.estado]}</span><h3>{fechaTexto(c.fecha)} · {c.hora_inicio.slice(0,5)}</h3><p>{c.medico_nombre} {c.medico_apellido}</p><small>Horario: {c.hora_inicio.slice(0,5)} – {c.hora_fin.slice(0,5)} · Hora de Colombia</small><p class="paciente-motivo">{c.motivo || "Sin motivo registrado"}</p></div><Show when={pendiente(c)}><div class="paciente-actions"><Show when={c.estado === "PROGRAMADA"}><button class="btn btn-primary" disabled={ocupado()} onClick={() => confirmarAsistencia(c.id)}>Confirmar asistencia</button></Show><button class="medico-outline" disabled={ocupado()} onClick={() => { limpiarCancelacion(); setCancelar(c.id); }}>Cancelar cita</button></div></Show><Show when={cancelar() === c.id}>
               <div class="paciente-confirm">
                 <p>
                   ¿Quieres cancelar esta cita? El horario quedará libre para otras reservas.
                 </p>
+                <p class="paciente-plazo">
+                  Plazo vigente: puedes cancelar hasta {textoHoras(politica().plazoMinimoHoras)} antes del inicio de la cita.
+                </p>
                 <Show when={!cumplePlazoCancelacion(c)}>
                   <p role="alert">
-                    No puedes cancelar esta cita porque faltan menos de 48 horas
-                    para su inicio.
+                    No puedes cancelar esta cita porque faltan menos de {textoHoras(politica().plazoMinimoHoras)} para su inicio.
                   </p>
                 </Show>
-                <label for={`justificacion-cancelacion-${c.id}`}>
-                  Justificación de la cancelación
-                </label>
-                <textarea
-                  id={`justificacion-cancelacion-${c.id}`}
-                  rows="3"
-                  maxLength="1000"
-                  placeholder="Explica por qué necesitas cancelar la cita"
-                  value={justificacionCancelacion()}
-                  onInput={e => setJustificacionCancelacion(e.currentTarget.value)}
-                  onBlur={() => setJustificacionTocada(true)}
-                />
-                <Show when={
-                  !justificacionCancelacion().trim() &&
-                  (justificacionTocada() || justificacionCancelacion().length > 0)
-                }>
+                <label for={`motivo-cancelacion-${c.id}`}>Motivo de la cancelación</label>
+                <select
+                  id={`motivo-cancelacion-${c.id}`}
+                  value={motivoCancelacion()}
+                  onChange={e => { setMotivoCancelacion(e.currentTarget.value); setJustificacionTocada(false); }}
+                >
+                  <option value="">Selecciona un motivo</option>
+                  <For each={politica().motivos}>{m => <option value={m.valor}>{m.etiqueta}</option>}</For>
+                </select>
+                <Show when={requiereDetalle()}>
+                  <label for={`justificacion-cancelacion-${c.id}`}>Escribe el motivo</label>
+                  <textarea
+                    id={`justificacion-cancelacion-${c.id}`}
+                    rows="3"
+                    maxLength="1000"
+                    placeholder="Cuéntanos por qué necesitas cancelar la cita"
+                    value={justificacionCancelacion()}
+                    onInput={e => setJustificacionCancelacion(e.currentTarget.value)}
+                    onBlur={() => setJustificacionTocada(true)}
+                  />
+                </Show>
+                <Show when={justificacionTocada() && !solicitudCancelacionValida()}>
                   <p role="alert">
-                    La justificación es obligatoria y no puede contener solo espacios.
+                    {motivoCancelacion() ? "Si eliges «Otro», escribe el motivo de la cancelación." : "Selecciona el motivo de la cancelación."}
                   </p>
                 </Show>
                 <div class="paciente-actions">
                   <button
                     class="medico-outline"
-                    disabled={
-                      ocupado() ||
-                      !cumplePlazoCancelacion(c) ||
-                      !justificacionCancelacion().trim() ||
-                      justificacionCancelacion().trim().length > 1000
-                    }
+                    disabled={ocupado() || !cumplePlazoCancelacion(c) || !solicitudCancelacionValida()}
                     onClick={() => cancelarCita(c)}
                   >
                     Sí, cancelar cita
                   </button>
-                  <button
-                    class="medico-outline"
-                    disabled={ocupado()}
-                    onClick={() => {
-                      setCancelar(null);
-                      setJustificacionCancelacion("");
-                      setJustificacionTocada(false);
-                    }}
-                  >
+                  <button class="medico-outline" disabled={ocupado()} onClick={limpiarCancelacion}>
                     Conservar cita
                   </button>
                 </div>
