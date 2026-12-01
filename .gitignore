@@ -8,11 +8,14 @@ target/
 # Node
 node_modules/
 dist/
+coverage/
 
 # Entornos y secretos
 .env
 .env.*
 !.env.example
+!.env.compose.example
+.env.compose
 
 # IDE
 .idea/

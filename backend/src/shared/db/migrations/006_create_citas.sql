@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS citas (
         CHECK (
             estado IN (
                 'PROGRAMADA',
+                'CONFIRMADA',
                 'ATENDIDA',
                 'CANCELADA'
             )

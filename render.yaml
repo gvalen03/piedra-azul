@@ -23,7 +23,7 @@ services:
       - key: KEYCLOAK_ISSUER          # https://<servicio-keycloak>.onrender.com/realms/piedra-azul
         sync: false
       - key: CORS_ORIGINS
-        value: https://gvalen03.github.io
+        value: https://gvalen03.github.io,https://piedra-azul-web.onrender.com
       - key: DB_HOST                  # host de Neon (…neon.tech)
         sync: false
       - key: DB_PORT
@@ -39,6 +39,15 @@ services:
       - key: KEYCLOAK_PROVISIONER_CLIENT_ID
         value: piedra-azul-provisioner
       - key: KEYCLOAK_PROVISIONER_CLIENT_SECRET
+        sync: false
+      # En Render usa un proveedor S3 real. AWS_ENDPOINT_URL se omite: Floci es solo local.
+      - key: AWS_REGION
+        value: us-east-1
+      - key: AWS_S3_BUCKET
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
         sync: false
 
   - type: web
@@ -61,3 +70,25 @@ services:
         value: admin
       - key: KC_BOOTSTRAP_ADMIN_PASSWORD
         sync: false
+
+  # Render convierte estas variables públicas en argumentos del Docker build.
+  # No pongas secretos VITE_*: quedan incorporados en JavaScript del navegador.
+  - type: web
+    name: piedra-azul-web
+    runtime: docker
+    plan: free
+    rootDir: frontend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: VITE_API_URL
+        value: https://piedra-azul-api.onrender.com/api
+      - key: VITE_AUTH_PROVIDER
+        value: keycloak
+      - key: VITE_KEYCLOAK_URL
+        value: https://piedra-azul-keycloak-g4ph.onrender.com
+      - key: VITE_KEYCLOAK_REALM
+        value: piedra-azul
+      - key: VITE_KEYCLOAK_CLIENT_ID
+        value: piedra-azul-api

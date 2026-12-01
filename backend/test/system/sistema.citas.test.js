@@ -70,7 +70,7 @@ test("SIS-04 seguridad de extremo a extremo: token ausente, rol no autorizado y 
   assert.equal(r.status, 401, "un token sin firma RS256 se rechaza");
 });
 
-test("SIS-05 regla de 2 días: una cita a menos de 48 horas no se puede cancelar (RF-06)", opts, async () => {
+test("SIS-05 regla de cancelación: una cita a menos del plazo vigente (48 h) no se puede cancelar (RF-06, CR-01)", opts, async () => {
   const pool = db();
   try {
     const manana = fechaMas(1);
@@ -78,7 +78,7 @@ test("SIS-05 regla de 2 días: una cita a menos de 48 horas no se puede cancelar
       VALUES (1, 1, $1, '23:00', '23:30', 'PROGRAMADA') RETURNING id`, [manana]);
     const r = await api("PATCH", `/api/citas/mis-citas/${rows[0].id}/cancelar`, { como: "paciente", body: { justificacion: "Imprevisto" } });
     assert.equal(r.status, 409);
-    assert.match(r.datos.error, /al menos dos días/);
+    assert.match(r.datos.error, /al menos 48 horas/);
     await pool.query("DELETE FROM citas WHERE id=$1", [rows[0].id]);
   } finally { await pool.end(); }
 });

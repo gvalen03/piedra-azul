@@ -1,10 +1,11 @@
 name: Validar aplicacion
 
 on:
+  # Toda solicitud de cambios se valida, sin importar la rama destino.
   pull_request:
-    branches: ["dev"]
   push:
     branches: ["dev"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -48,8 +49,8 @@ jobs:
       - name: Instalar backend
         run: npm ci
         working-directory: backend
-      - name: Probar backend
-        run: npm test
+      - name: Pruebas unitarias y umbral de cobertura del backend
+        run: npm run test:coverage
         working-directory: backend
       - name: Pruebas de integracion con PostgreSQL
         run: npm run test:integration
@@ -85,3 +86,19 @@ jobs:
       - name: Compilar frontend
         run: npm run build
         working-directory: frontend
+      - name: Pruebas unitarias y umbral de cobertura del frontend
+        run: npm run test:coverage
+        working-directory: frontend
+      - name: Instalar navegador para Playwright
+        run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Pruebas de punta a punta (Playwright)
+        run: npm run test:e2e
+        working-directory: frontend
+      - name: Guardar informe de Playwright
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: informe-playwright
+          path: frontend/playwright-report
+          retention-days: 14

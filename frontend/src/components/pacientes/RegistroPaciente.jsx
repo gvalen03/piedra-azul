@@ -17,7 +17,7 @@ export default function RegistroPaciente(props) {
       input.setCustomValidity(mensaje);
     }
   };
-  const [datos, setDatos] = createSignal({ nombre:"", apellido:"", numeroDocumento:"", fechaNacimiento:"", telefono:"", email:"", direccion:"", eps:"", genero:"" });
+  const [datos, setDatos] = createSignal({ nombre:"", apellido:"", numeroDocumento: props.documento || "", fechaNacimiento:"", telefono:"", email:"", direccion:"", eps:"", genero:"" });
   const [guardando, setGuardando] = createSignal(false), [error,setError] = createSignal("");
   const guardar = async e => {
     e.preventDefault(); if (guardando() || errorFecha()) return;
