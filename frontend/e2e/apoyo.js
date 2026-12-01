@@ -59,3 +59,19 @@ export async function crearCita(request, pacienteId, { fecha, hora }, motivo = "
   expect(r.status, JSON.stringify(r.datos)).toBe(201);
   return r.datos;
 }
+
+// Las listas están paginadas: espera a que carguen y avanza hasta encontrar el elemento.
+export async function buscarEnPaginas(page, selector, texto, paginacion) {
+  await page.waitForLoadState("networkidle");
+  const elemento = page.locator(selector, { hasText: texto });
+  const nav = page.getByRole("navigation", { name: paginacion });
+  for (let intento = 0; intento < 40; intento++) {
+    if (await elemento.count()) return elemento;
+    const siguiente = nav.getByRole("button", { name: "Siguiente" });
+    if (!(await siguiente.count()) || await siguiente.isDisabled()) break;
+    await siguiente.click();
+  }
+  return elemento;
+}
+
+export const tarjetaCita = (page, texto) => buscarEnPaginas(page, ".paciente-cita", texto, "Paginación de citas");
