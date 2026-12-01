@@ -175,6 +175,13 @@ h1, h2, h3,
 }
 
 /* ---------- Botones ---------- */
+/* La pestaña activa conserva el degradado y el texto blanco también al pasar el cursor. */
+.medico-tabs button[aria-pressed="true"]:hover, .agendador-tabs button[aria-pressed="true"]:hover {
+  background: var(--pa-degradado-boton) !important;
+  color: #fff !important;
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
 .btn { position: relative; overflow: hidden; font-family: var(--font-primary); transition: transform 0.2s var(--pa-curva), box-shadow 0.25s ease, filter 0.2s ease, background-color 0.2s ease; }
 .btn-primary {
   background: var(--pa-degradado-boton) !important;
@@ -193,7 +200,7 @@ h1, h2, h3,
   color: var(--pa-marino) !important;
   transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s var(--pa-curva), box-shadow 0.2s ease;
 }
-.medico-outline:hover:not(:disabled), .citas-btn-outline:hover:not(:disabled) {
+.medico-outline:hover:not(:disabled):not([aria-pressed="true"]), .citas-btn-outline:hover:not(:disabled):not([aria-pressed="true"]) {
   background: var(--pa-celeste) !important;
   border-color: var(--pa-turquesa-claro) !important;
   transform: translateY(-1px);
@@ -383,3 +390,61 @@ button:disabled { cursor: not-allowed; }
 .paciente-cita .paciente-confirm { border-radius: 16px; }
 .reporte-controles { flex-wrap: wrap; }
 .reporte-controles .btn { flex-shrink: 0; white-space: nowrap; padding-inline: 18px; }
+
+/* ---------- Citas del profesional (agendador): cada paciente bien visible ---------- */
+.citas-list li {
+  position: relative;
+  padding: 18px 20px 18px 24px !important;
+  margin-bottom: 14px;
+  border: 1px solid var(--pa-borde) !important;
+  border-radius: 16px !important;
+  background: #fff;
+  box-shadow: var(--pa-sombra);
+  overflow: hidden;
+  animation: pa-aparecer 0.45s var(--pa-curva) both;
+  transition: transform 0.25s var(--pa-curva), box-shadow 0.25s ease, border-color 0.25s ease;
+}
+.citas-list li::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  background: linear-gradient(180deg, var(--pa-turquesa-claro), var(--pa-azul));
+}
+.citas-list li:hover { transform: translateY(-2px); box-shadow: var(--pa-sombra-alta); border-color: rgba(24, 190, 210, 0.45) !important; }
+.citas-list li:nth-child(2) { animation-delay: 0.05s; }
+.citas-list li:nth-child(3) { animation-delay: 0.1s; }
+.citas-list li:nth-child(4) { animation-delay: 0.15s; }
+.citas-item-top > strong { font-family: var(--font-titulos); font-size: 16px; color: var(--pa-azul); }
+.citas-list li > p:first-of-type {
+  margin: 12px 0 8px !important;
+  color: var(--pa-texto-suave) !important;
+  font-size: 13px !important;
+  line-height: 1.5;
+}
+.citas-list li > p:first-of-type strong {
+  display: block;
+  margin-bottom: 2px;
+  font-family: var(--font-titulos);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--pa-marino);
+  text-transform: capitalize;
+}
+.citas-list li > p:nth-of-type(2) {
+  margin: 0 0 14px !important;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--pa-fondo);
+  border-left: 3px solid var(--pa-menta);
+  color: var(--pa-texto) !important;
+  font-size: 14px !important;
+}
+.citas-list li > p:nth-of-type(2)::before {
+  content: "Motivo: ";
+  font-weight: 600;
+  color: var(--pa-azul);
+}
+.citas-list li .citas-btn-outline { min-height: 38px; padding: 8px 14px; font-size: 13px; }
+.citas-list li .agendador-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.citas-list li > p:first-of-type strong + br { display: none; }
