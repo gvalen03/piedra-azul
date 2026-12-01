@@ -1,3 +1,4 @@
+import Logo from "../../components/comunes/Logo.jsx";
 import HistorialClinico from "../../components/historial/HistorialClinico.jsx";
 import { createSignal, createMemo, For, Show, onMount } from "solid-js";
 import { A, useNavigate } from "@solidjs/router";
@@ -39,7 +40,14 @@ export default function PacientePage() {
   const [medico, setMedico] = createSignal(""), [busquedaMedico, setBusquedaMedico] = createSignal(""), [fecha, setFecha] = createSignal(""), [franjas, setFranjas] = createSignal([]), [hora, setHora] = createSignal(""), [motivo, setMotivo] = createSignal(""), [consultado, setConsultado] = createSignal(false);
   const [email, setEmail] = createSignal(""), [telefono, setTelefono] = createSignal(""), [direccion, setDireccion] = createSignal("");
   const proximas = createMemo(() => citas().filter(pendiente).sort((a,b) => `${a.fecha}${a.hora_inicio}`.localeCompare(`${b.fecha}${b.hora_inicio}`)));
-  const visibles = createMemo(() => filtro() === "proximas" ? proximas() : citas().filter(c => !pendiente(c)));
+  // HE-07 HU-02: filtro por estado y orden cronológico ascendente en todas las vistas.
+  const ordenAsc = lista => [...lista].sort((a,b) => `${a.fecha}${a.hora_inicio}`.localeCompare(`${b.fecha}${b.hora_inicio}`));
+  const visibles = createMemo(() => {
+    if (filtro() === "proximas") return proximas();
+    if (filtro() === "anteriores") return ordenAsc(citas().filter(c => !pendiente(c)));
+    if (filtro() === "todas") return ordenAsc(citas());
+    return ordenAsc(citas().filter(c => c.estado === filtro()));
+  });
   const medicosEncontrados = createMemo(() => {
     const termino = busquedaMedico().trim().toLocaleLowerCase();
     if (!termino) return [];
@@ -102,7 +110,7 @@ export default function PacientePage() {
     setMensaje("Cita cancelada. El horario vuelve a estar disponible.");
   });
   return <div class="medico-page paciente-page">
-    <header class="medico-topbar"><div class="medico-container medico-topbar-inner"><A class="medico-brand" href="/paciente"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" /></svg></span>PiedraAzul</A><div class="medico-account"><span>{auth.user()?.nombre}<small>Portal del paciente</small></span><button class="medico-outline" onClick={() => { auth.cerrarSesion(); navigate("/", { replace: true }); }}>Cerrar sesión</button></div></div></header>
+    <header class="medico-topbar"><div class="medico-container medico-topbar-inner"><A class="medico-brand" href="/paciente"><Logo /></A><div class="medico-account"><span>{auth.user()?.nombre}<small>Portal del paciente</small></span><button class="medico-outline" onClick={() => { auth.cerrarSesion(); navigate("/", { replace: true }); }}>Cerrar sesión</button></div></div></header>
     <main class="medico-container medico-main"><div class="medico-heading"><div><span class="medico-eyebrow">ATENCIÓN Y BIENESTAR</span><h1>Mi espacio de bienestar</h1><p>Organiza cada encuentro, cuida cada detalle.</p></div><span class="medico-label">Estamos para acompañarte</span></div>
       <nav class="medico-tabs" aria-label="Secciones del paciente"><For each={[["citas", "Mis citas"], ["reserva", "Reservar cita"], ["datos", "Mis datos"], ["historial", "Mi historial"]]}>{([key, label]) => <button class="medico-outline" disabled={ocupado()} aria-pressed={vista() === key} onClick={() => cambiarVista(key)}>{label}</button>}</For></nav>
       <Show when={error()}><div class="medico-error" role="alert">{error()}<button class="medico-outline" disabled={ocupado()} onClick={cargar}>Actualizar datos</button></div></Show>
@@ -110,8 +118,8 @@ export default function PacientePage() {
       <Show when={ocupado()}><p class="paciente-status" role="status">Procesando, espera un momento…</p></Show>
       <Show when={vista() === "citas"}>
         <div class="medico-stats"><div class="medico-stat"><span>Próximas citas</span><strong>{proximas().length}</strong><small>Encuentros por atender</small></div><div class="medico-stat"><span>Confirmadas</span><strong>{proximas().filter(c => c.estado === "CONFIRMADA").length}</strong><small>Tu asistencia confirmada</small></div><div class="medico-stat"><span>Atenciones registradas</span><strong>{citas().filter(c => c.estado === "ATENDIDA").length}</strong><small>Citas marcadas como atendidas</small></div></div>
-        <section class="medico-card"><div class="medico-card-header"><span class="medico-icon" aria-hidden="true">▦</span><div><h2>Mis encuentros</h2><p>Consulta y organiza tus citas médicas.</p></div></div><div class="paciente-body"><div class="paciente-actions"><label for="paciente-filtro">Ver citas<select id="paciente-filtro" value={filtro()} onChange={e => setFiltro(e.currentTarget.value)}><option value="proximas">Próximas</option><option value="anteriores">Anteriores y canceladas</option></select></label><button class="medico-outline" disabled={ocupado()} onClick={() => ejecutar(cargarCitas)}>Actualizar citas</button></div>
-          <Show when={!ocupado() && !visibles().length}><div class="medico-empty"><h3>No hay citas en esta sección</h3><p>Cuando reserves una cita, podrás consultarla aquí.</p><button class="medico-outline" onClick={() => cambiarVista("reserva")}>Reservar una cita</button></div></Show>
+        <section class="medico-card"><div class="medico-card-header"><span class="medico-icon" aria-hidden="true">▦</span><div><h2>Mis encuentros</h2><p>Consulta y organiza tus citas médicas.</p></div></div><div class="paciente-body"><div class="paciente-actions"><label for="paciente-filtro">Ver citas<select id="paciente-filtro" value={filtro()} onChange={e => setFiltro(e.currentTarget.value)}><option value="proximas">Próximas</option><option value="todas">Todas</option><For each={Object.entries(estados)}>{([valor, etiqueta]) => <option value={valor}>Estado: {etiqueta}</option>}</For><option value="anteriores">Anteriores y canceladas</option></select></label><button class="medico-outline" disabled={ocupado()} onClick={() => ejecutar(cargarCitas)}>Actualizar citas</button></div>
+          <Show when={!ocupado() && !visibles().length}><div class="medico-empty"><h3>{citas().length ? "No hay citas con este filtro" : "No tienes citas reservadas"}</h3><p>{citas().length ? "Prueba con otro estado o elige «Todas»." : "Cuando reserves una cita, podrás consultarla aquí."}</p><button class="medico-outline" onClick={() => cambiarVista("reserva")}>Reservar una cita</button></div></Show>
           <For each={visibles()}>{c => <article class="paciente-cita"><div><span class={`medico-badge estado-${c.estado.toLowerCase()}`}>{estados[c.estado]}</span><h3>{fechaTexto(c.fecha)} · {c.hora_inicio.slice(0,5)}</h3><p>{c.medico_nombre} {c.medico_apellido}</p><small>Horario: {c.hora_inicio.slice(0,5)} – {c.hora_fin.slice(0,5)} · Hora de Colombia</small><p class="paciente-motivo">{c.motivo || "Sin motivo registrado"}</p></div><Show when={pendiente(c)}><div class="paciente-actions"><Show when={c.estado === "PROGRAMADA"}><button class="btn btn-primary" disabled={ocupado()} onClick={() => confirmarAsistencia(c.id)}>Confirmar asistencia</button></Show><button class="medico-outline" disabled={ocupado()} onClick={() => { limpiarCancelacion(); setCancelar(c.id); }}>Cancelar cita</button></div></Show><Show when={cancelar() === c.id}>
               <div class="paciente-confirm">
                 <p>
