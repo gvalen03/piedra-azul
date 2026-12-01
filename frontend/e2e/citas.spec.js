@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { crearCita, entrar, llamar, primerHorarioLibre } from "./apoyo.js";
+import { buscarEnPaginas, crearCita, entrar, llamar, primerHorarioLibre, tarjetaCita } from "./apoyo.js";
 
 // Cada ejecución usa textos únicos para no confundirse con datos de ejecuciones anteriores.
 const corrida = Date.now().toString(36);
@@ -20,7 +20,7 @@ test("E2E-01 el paciente reserva una cita y la ve en «Mis citas»", async ({ pa
   await page.getByRole("button", { name: "Reservar cita" }).last().click();
 
   await expect(page.getByText("Tu cita fue reservada")).toBeVisible();
-  const tarjeta = page.locator(".paciente-cita", { hasText: `Control E2E-01 ${corrida}` });
+  const tarjeta = await tarjetaCita(page, `Control E2E-01 ${corrida}`);
   await expect(tarjeta).toContainText(hora);
   await expect(tarjeta).toContainText("Programada");
 });
@@ -30,7 +30,7 @@ test("E2E-02 el paciente cancela con motivo y la cancelación sobrevive a recarg
   const cita = await crearCita(request, perfil.pacienteId, await primerHorarioLibre(request, 4), `Cancelar E2E-02 ${corrida}`);
   await page.getByRole("button", { name: "Actualizar citas" }).click();
 
-  const tarjeta = page.locator(".paciente-cita", { hasText: `Cancelar E2E-02 ${corrida}` });
+  const tarjeta = await tarjetaCita(page, `Cancelar E2E-02 ${corrida}`);
   await tarjeta.getByRole("button", { name: "Cancelar cita" }).click();
   await tarjeta.getByLabel("Motivo de la cancelación").selectOption("SALUD");
   await tarjeta.getByRole("button", { name: "Sí, cancelar cita" }).click();
@@ -38,7 +38,7 @@ test("E2E-02 el paciente cancela con motivo y la cancelación sobrevive a recarg
 
   await page.reload();
   await page.getByLabel("Ver citas").selectOption("CANCELADA");
-  await expect(page.locator(".paciente-cita", { hasText: `Cancelar E2E-02 ${corrida}` })).toContainText("Cancelada");
+  await expect(await tarjetaCita(page, `Cancelar E2E-02 ${corrida}`)).toContainText("Cancelada");
   const guardada = [(await llamar(request, "paciente", "GET", "/citas/mis-citas")).datos].flat().flatMap(d => d.citas ?? d).find(c => c.id === cita.id);
   expect(guardada).toMatchObject({ estado: "CANCELADA", motivo_cancelacion: "SALUD" });
 });
@@ -51,7 +51,7 @@ test("E2E-03 una cita dentro del plazo mínimo no se puede cancelar (regla CR-01
     await crearCita(request, perfil.pacienteId, await primerHorarioLibre(request, 5), `Plazo E2E-03 ${corrida}`);
     await page.getByRole("button", { name: "Actualizar citas" }).click();
 
-    const tarjeta = page.locator(".paciente-cita", { hasText: `Plazo E2E-03 ${corrida}` });
+    const tarjeta = await tarjetaCita(page, `Plazo E2E-03 ${corrida}`);
     await tarjeta.getByRole("button", { name: "Cancelar cita" }).click();
     await expect(tarjeta.getByRole("alert").first()).toContainText("faltan menos de 720 horas");
     await expect(tarjeta.getByRole("button", { name: "Sí, cancelar cita" })).toBeDisabled();
@@ -66,7 +66,7 @@ test("E2E-04 el médico ve la cita en su agenda del día y exporta el CSV", asyn
   await entrar(page, request, "medico");
 
   await page.locator("#agenda-fecha").fill(horario.fecha);
-  const tarjeta = page.locator(".medico-appointment", { hasText: horario.hora });
+  const tarjeta = await buscarEnPaginas(page, ".medico-appointment", horario.hora, "Paginación de la agenda");
   await expect(tarjeta).toBeVisible();
   await tarjeta.click();
   await expect(page.locator(".medico-detail")).toContainText(`Agenda E2E-04 ${corrida}`);
