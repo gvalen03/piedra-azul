@@ -3,8 +3,8 @@ import { apiFetch } from "../../services/api.js";
 import HistorialClinico from "../historial/HistorialClinico.jsx";
 export default function AtencionProfesional(props) {
   const [abierto, setAbierto] = createSignal(false), [guardando, setGuardando] = createSignal(false), [error, setError] = createSignal("");
-  const [datos, setDatos] = createSignal({ motivoConsulta: props.cita.motivo || "", observaciones: "", diagnostico: "", tratamiento: "", recomendaciones: "" });
-  const campos = [["motivoConsulta", "Motivo de consulta", true, 5000], ["observaciones", "Observaciones", true, 10000], ["diagnostico", "Diagnóstico", false, 10000], ["tratamiento", "Tratamiento", false, 10000], ["recomendaciones", "Recomendaciones", false, 10000]];
+  const [datos, setDatos] = createSignal({ motivoConsulta: props.cita.motivo || "", observaciones: "", diagnostico: "", tratamiento: "", recomendaciones: "", antecedentes: "" });
+  const campos = [["motivoConsulta", "Motivo de consulta", true, 5000], ["observaciones", "Observaciones", true, 10000], ["diagnostico", "Diagnóstico", false, 10000], ["tratamiento", "Tratamiento", false, 10000], ["recomendaciones", "Recomendaciones", false, 10000], ["antecedentes", "Antecedentes del paciente (se actualizan si los escribes)", false, 10000]];
   const guardar = async e => {
     e.preventDefault(); if (guardando()) return;
     setGuardando(true); props.onBusy(true); setError("");

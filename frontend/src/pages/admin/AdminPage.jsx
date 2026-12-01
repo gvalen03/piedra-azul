@@ -1,3 +1,4 @@
+import Logo from "../../components/comunes/Logo.jsx";
 import { createSignal, createMemo, onMount, For, Show } from "solid-js";
 import { A, useNavigate } from "@solidjs/router";
 import { useAuth } from "../../stores/auth.store.js";
@@ -98,7 +99,7 @@ export default function AdminPage() {
     return perfil ? `${perfil.nombre} ${perfil.apellido}` : "Sin perfil asociado";
   };
 
-  return <div class="medico-page admin-page"><header class="medico-topbar"><div class="medico-container medico-topbar-inner"><A class="medico-brand" href="/admin"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" /></svg></span>PiedraAzul</A><div class="medico-account"><span>{auth.user()?.nombre}<small>Administración</small></span><button class="medico-outline" disabled={busy()} onClick={() => { auth.cerrarSesion(); navigate("/", { replace:true }); }}>Cerrar sesión</button></div></div></header>
+  return <div class="medico-page admin-page"><header class="medico-topbar"><div class="medico-container medico-topbar-inner"><A class="medico-brand" href="/admin"><Logo /></A><div class="medico-account"><span>{auth.user()?.nombre}<small>Administración</small></span><button class="medico-outline" disabled={busy()} onClick={() => { auth.cerrarSesion(); navigate("/", { replace:true }); }}>Cerrar sesión</button></div></div></header>
 
     <main class="medico-container medico-main"><div class="medico-heading"><div><span class="medico-eyebrow">ADMINISTRACIÓN</span><h1>Gestión de usuarios</h1><p>Administra las personas y sus accesos a Piedra Azul.</p></div><span class="medico-label">Gestión de personas y accesos</span></div>
 

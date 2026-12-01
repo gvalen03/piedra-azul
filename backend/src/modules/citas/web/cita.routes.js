@@ -11,7 +11,7 @@ import {
 
 export async function citaRoutes(fastify) {
   const staff = [fastify.authenticate, authorize("AGENDADOR", "ADMINISTRADOR")];
-  fastify.patch("/:id/cancelar", { preHandler: staff, schema: confirmarCitaSchema }, (req, reply) => fastify.citaController.cancelar(req, reply));
+  fastify.patch("/:id/cancelar", { preHandler: staff, schema: cancelarCitaPacienteSchema }, (req, reply) => fastify.citaController.cancelar(req, reply));
   fastify.patch("/:id/reprogramar", { preHandler: staff, schema: {
     params: confirmarCitaSchema.params,
     body: { type: "object", additionalProperties: false, required: ["fecha", "horaInicio"], properties: {

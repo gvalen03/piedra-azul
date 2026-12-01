@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { aniosDisponibles, anioValido, escalaY, normalizarReporte, geometriaBarras, geometriaApiladas, ESTADOS_REPORTE } from "./reporte-citas.js";
 
