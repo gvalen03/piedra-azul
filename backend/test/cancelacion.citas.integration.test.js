@@ -85,41 +85,52 @@ test("integración PostgreSQL: cancelación de citas por paciente y agendador", 
     app.decorate("pacienteRepository", { buscarPorId: async () => ({ estado: "ACTIVO" }) });
     await app.register(citaRoutes, { prefix: "/citas" });
 
-    const sinJustificacion = await app.inject({ method: "PATCH", url: "/citas/mis-citas/1/cancelar", headers: { authorization: "paciente-1" }, payload: {} });
-    assert.equal(sinJustificacion.statusCode, 400);
-    const cancelarPropia = await app.inject({ method: "PATCH", url: "/citas/mis-citas/1/cancelar", headers: { authorization: "paciente-1" }, payload: { justificacion: "Viaje imprevisto" } });
-    assert.equal(cancelarPropia.statusCode, 200, cancelarPropia.body);
-    const persistida = await pool.query("SELECT estado, motivo_cancelacion, justificacion_cancelacion, cancelada_at IS NOT NULL AS cancelada FROM citas WHERE id=1");
-    assert.deepEqual(persistida.rows[0], { estado: "CANCELADA", motivo_cancelacion: "OTRO", justificacion_cancelacion: "Viaje imprevisto", cancelada: true });
-    const franjas = await disponibilidadService.obtenerFranjasDisponibles({ profesionalId: 1, fecha: fechaValida });
-    assert.ok(franjas.some(franja => franja.horaInicio === "09:00" && franja.horaFin === "09:30"), "la franja cancelada debe quedar disponible");
+    // Cada caso es una subprueba (CI-xx del informe de pruebas). Comparten la base de datos
+    // y se ejecutan en orden; las que modifican datos vuelven a consultar PostgreSQL.
+    const pedir = (url, authorization, payload) => app.inject({ method: "PATCH", url, headers: { authorization }, payload });
 
-    const ajena = await app.inject({ method: "PATCH", url: "/citas/mis-citas/2/cancelar", headers: { authorization: "paciente-1" }, payload: { justificacion: "No es mi cita" } });
-    assert.equal(ajena.statusCode, 409);
-    const cercana = await app.inject({ method: "PATCH", url: "/citas/mis-citas/3/cancelar", headers: { authorization: "paciente-1" }, payload: { justificacion: "No podré asistir" } });
-    assert.equal(cercana.statusCode, 409);
-    const pasada = await app.inject({ method: "PATCH", url: "/citas/mis-citas/4/cancelar", headers: { authorization: "paciente-1" }, payload: { justificacion: "No podré asistir" } });
-    assert.equal(pasada.statusCode, 409);
-    const conMenosDe48Horas = await app.inject({ method: "PATCH", url: "/citas/mis-citas/7/cancelar", headers: { authorization: "paciente-1" }, payload: { justificacion: "No podré asistir" } });
-    assert.equal(conMenosDe48Horas.statusCode, 409);
-    const atendida = await app.inject({ method: "PATCH", url: "/citas/mis-citas/5/cancelar", headers: { authorization: "paciente-1" }, payload: { justificacion: "No podré asistir" } });
-    assert.equal(atendida.statusCode, 409);
-    const repetida = await app.inject({ method: "PATCH", url: "/citas/mis-citas/1/cancelar", headers: { authorization: "paciente-1" }, payload: { justificacion: "Nueva razón" } });
-    assert.equal(repetida.statusCode, 409);
-    const inexistente = await app.inject({ method: "PATCH", url: "/citas/mis-citas/999/cancelar", headers: { authorization: "paciente-1" }, payload: { justificacion: "No existe" } });
-    assert.equal(inexistente.statusCode, 409);
-    const sinPermiso = await app.inject({ method: "PATCH", url: "/citas/mis-citas/6/cancelar", headers: { authorization: "agendador" }, payload: { justificacion: "No aplica" } });
-    assert.equal(sinPermiso.statusCode, 403);
-    const staffSinMotivo = await app.inject({ method: "PATCH", url: "/citas/6/cancelar", headers: { authorization: "agendador" }, payload: {} });
-    assert.equal(staffSinMotivo.statusCode, 400);
-    const staffFueraDePlazo = await app.inject({ method: "PATCH", url: "/citas/3/cancelar", headers: { authorization: "agendador" }, payload: { motivo: "TRABAJO" } });
-    assert.equal(staffFueraDePlazo.statusCode, 409);
-    const staff = await app.inject({ method: "PATCH", url: "/citas/6/cancelar", headers: { authorization: "agendador" }, payload: { motivo: "SALUD" } });
-    assert.equal(staff.statusCode, 200, staff.body);
-    const cancelada = (await pool.query("SELECT estado, motivo_cancelacion, cancelada_at FROM citas WHERE id=6")).rows[0];
-    assert.equal(cancelada.estado, "CANCELADA");
-    assert.equal(cancelada.motivo_cancelacion, "SALUD");
-    assert.ok(cancelada.cancelada_at);
+    await t.test("CI-01 400: el paciente intenta cancelar sin motivo", async () => {
+      assert.equal((await pedir("/citas/mis-citas/1/cancelar", "paciente-1", {})).statusCode, 400);
+    });
+
+    await t.test("CI-02 200: el paciente cancela su cita y el cambio queda guardado", async () => {
+      const r = await pedir("/citas/mis-citas/1/cancelar", "paciente-1", { justificacion: "Viaje imprevisto" });
+      assert.equal(r.statusCode, 200, r.body);
+      const persistida = await pool.query("SELECT estado, motivo_cancelacion, justificacion_cancelacion, cancelada_at IS NOT NULL AS cancelada FROM citas WHERE id=1");
+      assert.deepEqual(persistida.rows[0], { estado: "CANCELADA", motivo_cancelacion: "OTRO", justificacion_cancelacion: "Viaje imprevisto", cancelada: true });
+      const franjas = await disponibilidadService.obtenerFranjasDisponibles({ profesionalId: 1, fecha: fechaValida });
+      assert.ok(franjas.some(franja => franja.horaInicio === "09:00" && franja.horaFin === "09:30"), "la franja cancelada debe quedar disponible");
+    });
+
+    await t.test("CI-03 409: regla de negocio, no se cancela a menos de 48 h, ni pasada, ni atendida, ni ajena, ni dos veces", async () => {
+      for (const [id, caso] of [[2, "ajena"], [3, "cercana"], [4, "pasada"], [7, "límite 48 h"], [5, "atendida"], [1, "repetida"], [999, "inexistente propia"]]) {
+        assert.equal((await pedir(`/citas/mis-citas/${id}/cancelar`, "paciente-1", { justificacion: "No podré asistir" })).statusCode, 409, caso);
+      }
+    });
+
+    await t.test("CI-04 403: el agendador no usa la ruta del paciente", async () => {
+      assert.equal((await pedir("/citas/mis-citas/6/cancelar", "agendador", { justificacion: "No aplica" })).statusCode, 403);
+    });
+
+    await t.test("CI-05 400 y 409: el agendador sin motivo o fuera de plazo", async () => {
+      assert.equal((await pedir("/citas/6/cancelar", "agendador", {})).statusCode, 400);
+      assert.equal((await pedir("/citas/3/cancelar", "agendador", { motivo: "TRABAJO" })).statusCode, 409);
+    });
+
+    await t.test("CI-06 404: el agendador cancela una cita inexistente", async () => {
+      const r = await pedir("/citas/9999/cancelar", "agendador", { motivo: "SALUD" });
+      assert.equal(r.statusCode, 404);
+      assert.equal(JSON.parse(r.body).error, "Cita no encontrada");
+    });
+
+    await t.test("CI-07 200: el agendador cancela con motivo y el cambio queda guardado", async () => {
+      const r = await pedir("/citas/6/cancelar", "agendador", { motivo: "SALUD" });
+      assert.equal(r.statusCode, 200, r.body);
+      const cancelada = (await pool.query("SELECT estado, motivo_cancelacion, cancelada_at FROM citas WHERE id=6")).rows[0];
+      assert.equal(cancelada.estado, "CANCELADA");
+      assert.equal(cancelada.motivo_cancelacion, "SALUD");
+      assert.ok(cancelada.cancelada_at);
+    });
   } finally {
     if (app) await app.close();
     if (pool) await pool.end();

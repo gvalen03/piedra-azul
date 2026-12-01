@@ -1,4 +1,4 @@
-import { onCleanup, onMount } from "solid-js";
+import { onCleanup } from "solid-js";
 import { Route } from "@solidjs/router";
 
 import { useAuth } from "./stores/auth.store.js";
@@ -17,9 +17,9 @@ import "./styles/tema-piedra-azul.css";
 function App() {
   const auth = useAuth();
 
-  onMount(() => {
-    auth.restaurarSesion();
-  });
+  // La sesión se restaura antes de pintar las rutas: si se hacía en onMount,
+  // ProtectedRoute veía al usuario sin sesión y lo enviaba al inicio al recargar.
+  auth.restaurarSesion();
 
   onCleanup(() => auth.detenerControlInactividad());
 
