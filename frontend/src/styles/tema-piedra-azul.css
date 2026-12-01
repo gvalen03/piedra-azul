@@ -1,0 +1,385 @@
+/* ==========================================================
+   Tema visual Clínica Piedra Azul
+   Paleta y estilo inspirados en clinicapiedraazul.com, usada solo como plantilla:
+   marino #031B38 / #062B59, azul #074D8D, turquesa #0EB7CA / #18BED2,
+   menta #64EBD0, texto #17324F / #65778D, bordes #DCE7F1.
+   Solo presentación: no cambia la lógica de la aplicación.
+   Se importa al final para tener prioridad sobre los estilos de cada módulo.
+   ========================================================== */
+
+@import "@fontsource/poppins/latin-500.css";
+@import "@fontsource/poppins/latin-600.css";
+@import "@fontsource/poppins/latin-700.css";
+@import "@fontsource/roboto/latin-400.css";
+@import "@fontsource/roboto/latin-500.css";
+@import "@fontsource/roboto/latin-700.css";
+
+:root {
+  --pa-marino-oscuro: #031b38;
+  --pa-marino: #062b59;
+  --pa-azul: #074d8d;
+  --pa-turquesa: #0eb7ca;
+  --pa-turquesa-claro: #18bed2;
+  --pa-menta: #64ebd0;
+  --pa-texto: #17324f;
+  --pa-texto-suave: #65778d;
+  --pa-borde: #dce7f1;
+  --pa-fondo: #f5f9fd;
+  --pa-celeste: #edf8ff;
+  --pa-degradado: linear-gradient(135deg, #031b38 0%, #074d8d 58%, #0a9bb9 100%);
+  --pa-degradado-boton: linear-gradient(135deg, #062b59 0%, #074d8d 100%);
+  --pa-sombra: 0 10px 30px rgba(6, 47, 94, 0.07);
+  --pa-sombra-alta: 0 18px 40px rgba(6, 47, 94, 0.14);
+  --pa-anillo: 0 0 0 4px rgba(24, 190, 210, 0.2);
+  --pa-curva: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Tokens existentes, ahora con la identidad de la clínica */
+  --color-primary: #062b59;
+  --color-primary-hover: #031b38;
+  --color-primary-light: #e6f4fa;
+  --color-secondary: #0eb7ca;
+  --color-secondary-hover: #0a9bb9;
+  --color-background: #f5f9fd;
+  --color-text: #17324f;
+  --color-text-secondary: #65778d;
+  --color-border: #dce7f1;
+  --color-info: #074d8d;
+  --font-primary: "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-titulos: "Poppins", "Roboto", system-ui, sans-serif;
+  --radius-lg: 20px;
+  --shadow-sm: 0 2px 8px rgba(6, 47, 94, 0.06);
+  --shadow-md: var(--pa-sombra);
+}
+
+html { scroll-behavior: smooth; }
+body { font-family: var(--font-primary); color: var(--pa-texto); -webkit-font-smoothing: antialiased; }
+::selection { background: rgba(24, 190, 210, 0.25); }
+
+h1, h2, h3,
+.medico-heading h1, .citas-heading h1, .login-intro h1,
+.medico-card-header h2, .citas-card h2, .reporte-header h2, .login-title,
+.medico-stat strong {
+  font-family: var(--font-titulos);
+  color: var(--pa-marino);
+}
+
+/* ---------- Fondos de página ---------- */
+.medico-page, .citas-page, .login-page {
+  background:
+    radial-gradient(circle at 92% 0%, rgba(24, 190, 210, 0.12), transparent 34%),
+    radial-gradient(circle at 0% 100%, rgba(100, 235, 208, 0.10), transparent 30%),
+    linear-gradient(180deg, #f5f9fd 0%, #ffffff 100%);
+  background-attachment: fixed;
+}
+
+/* ---------- Barra superior con logo ---------- */
+.medico-topbar, .citas-header, .login-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: saturate(160%) blur(12px);
+  -webkit-backdrop-filter: saturate(160%) blur(12px);
+  border-bottom: 1px solid var(--pa-borde);
+  transition: box-shadow 0.3s ease, background-color 0.3s ease;
+}
+.pa-con-sombra { box-shadow: 0 8px 24px rgba(6, 47, 94, 0.08); background: rgba(255, 255, 255, 0.95); }
+.medico-brand, .citas-brand, .login-brand { display: inline-flex; align-items: center; text-decoration: none !important; }
+.marca, .marca-completa { display: inline-flex; align-items: center; gap: 10px; }
+.marca-completa { flex-direction: column; gap: 12px; }
+.marca-icono { display: block; flex-shrink: 0; filter: drop-shadow(0 6px 12px rgba(7, 77, 141, 0.25)); transition: transform 0.35s var(--pa-curva); }
+.marca-texto { font-family: var(--font-titulos); font-weight: 700; font-size: 22px; letter-spacing: -0.6px; color: var(--pa-marino); }
+.marca-texto b { font-weight: 700; color: var(--pa-turquesa); }
+.marca-texto-grande { font-size: 30px; }
+.medico-brand:hover .marca-icono, .citas-brand:hover .marca-icono, .login-brand:hover .marca-icono { transform: rotate(-6deg) scale(1.06); }
+.medico-account small, .citas-area, .login-topbar-label { color: var(--pa-texto-suave); }
+
+/* ---------- Encabezado tipo «hero» con el degradado del sitio ---------- */
+.medico-heading, .citas-heading {
+  position: relative;
+  overflow: hidden;
+  padding: 30px 32px;
+  border-radius: 22px;
+  background: var(--pa-degradado);
+  color: #fff;
+  box-shadow: var(--pa-sombra-alta);
+  isolation: isolate;
+}
+.medico-heading::after, .citas-heading::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: -60px;
+  bottom: -90px;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, rgba(100, 235, 208, 0.55), rgba(24, 190, 210, 0.18) 55%, transparent 70%);
+  animation: pa-flotar 9s ease-in-out infinite alternate;
+}
+.medico-heading h1, .citas-heading h1 { color: #fff; }
+.medico-heading p, .citas-heading > p { color: rgba(255, 255, 255, 0.82); }
+.medico-eyebrow, .citas-heading .citas-eyebrow, .login-eyebrow { color: var(--pa-turquesa-claro); letter-spacing: 2.4px; }
+.medico-heading .medico-eyebrow, .citas-heading .citas-eyebrow { color: var(--pa-menta); }
+.medico-label {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+}
+
+/* ---------- Tarjetas ---------- */
+.medico-card, .medico-stat, .medico-toolbar, .citas-card, .reporte-card, .login-card,
+.admin-info, .paciente-cita, .admin-availability {
+  border: 1px solid var(--pa-borde) !important;
+  border-radius: 20px;
+  background-color: #fff;
+  box-shadow: var(--pa-sombra);
+  transition: transform 0.35s var(--pa-curva), box-shadow 0.35s var(--pa-curva), border-color 0.3s ease;
+}
+.medico-stat:hover, .citas-card:hover, .reporte-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--pa-sombra-alta);
+  border-color: rgba(24, 190, 210, 0.45) !important;
+}
+.medico-card-header { border-bottom-color: var(--pa-borde); }
+.medico-icon, .citas-icon, .login-section-icon {
+  background: var(--pa-celeste) !important;
+  color: var(--pa-azul) !important;
+  border-radius: 14px;
+}
+
+/* Indicadores numéricos */
+.medico-stat { position: relative; overflow: hidden; }
+.medico-stat::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: linear-gradient(180deg, var(--pa-turquesa-claro), var(--pa-menta));
+  opacity: 0.85;
+}
+.medico-stat:first-child { background: linear-gradient(135deg, #ffffff 0%, var(--pa-celeste) 100%) !important; }
+.medico-stat > span { color: var(--pa-azul); }
+.medico-stat strong { color: var(--pa-marino); font-weight: 700; }
+
+/* ---------- Pestañas de navegación ---------- */
+.medico-tabs, .agendador-tabs { display: flex; flex-wrap: wrap; gap: 10px; }
+.medico-tabs button, .agendador-tabs button { border-radius: 999px !important; padding-inline: 18px; font-weight: 500; }
+.medico-tabs button[aria-pressed="true"], .agendador-tabs button[aria-pressed="true"] {
+  background: var(--pa-degradado-boton) !important;
+  border-color: transparent !important;
+  color: #fff !important;
+  box-shadow: 0 8px 18px rgba(7, 77, 141, 0.28);
+}
+
+/* ---------- Botones ---------- */
+.btn { position: relative; overflow: hidden; font-family: var(--font-primary); transition: transform 0.2s var(--pa-curva), box-shadow 0.25s ease, filter 0.2s ease, background-color 0.2s ease; }
+.btn-primary {
+  background: var(--pa-degradado-boton) !important;
+  color: #fff !important;
+  border-radius: 12px;
+  box-shadow: 0 8px 18px rgba(7, 77, 141, 0.22);
+}
+.btn-primary:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.08); box-shadow: 0 12px 24px rgba(7, 77, 141, 0.3); }
+.btn-primary:active:not(:disabled), .medico-outline:active:not(:disabled), .citas-btn-outline:active:not(:disabled) { transform: translateY(0) scale(0.98); }
+.medico-outline, .citas-btn-outline {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--pa-borde) !important;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--pa-marino) !important;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s var(--pa-curva), box-shadow 0.2s ease;
+}
+.medico-outline:hover:not(:disabled), .citas-btn-outline:hover:not(:disabled) {
+  background: var(--pa-celeste) !important;
+  border-color: var(--pa-turquesa-claro) !important;
+  transform: translateY(-1px);
+}
+button:disabled { cursor: not-allowed; }
+
+/* Ondas al hacer clic (efectos-ui.js) */
+.pa-onda {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  transform: scale(0);
+  background: rgba(255, 255, 255, 0.45);
+  animation: pa-onda 0.6s ease-out forwards;
+}
+.medico-outline .pa-onda, .citas-btn-outline .pa-onda { background: rgba(24, 190, 210, 0.25); }
+
+/* ---------- Formularios ---------- */
+.medico-page input, .medico-page select, .medico-page textarea,
+.citas-page .form-input, .citas-page select, .citas-page textarea, .form-input,
+.paciente-confirm select, .paciente-confirm textarea {
+  border: 1px solid var(--pa-borde) !important;
+  border-radius: 12px !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+.medico-page :is(input, select, textarea):hover, .citas-page :is(input, select, textarea):hover { border-color: #b9d3e6 !important; }
+.medico-page :is(input, select, textarea):focus, .citas-page :is(input, select, textarea):focus, .form-input:focus {
+  outline: none;
+  border-color: var(--pa-turquesa-claro) !important;
+  box-shadow: var(--pa-anillo);
+}
+:is(.medico-page, .citas-page, .login-page) :is(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid rgba(24, 190, 210, 0.55);
+  outline-offset: 2px;
+}
+
+/* ---------- Agenda y listas ---------- */
+.medico-appointment {
+  position: relative;
+  border-radius: 14px !important;
+  transition: background-color 0.2s ease, transform 0.25s var(--pa-curva), box-shadow 0.25s ease;
+}
+.medico-appointment::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 18%;
+  bottom: 18%;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--pa-turquesa-claro);
+  transform: scaleY(0);
+  transition: transform 0.25s var(--pa-curva);
+}
+.medico-appointment:hover, .medico-appointment[aria-pressed="true"] {
+  background: var(--pa-celeste) !important;
+  border-color: #cfe6f3 !important;
+  transform: translateX(3px);
+}
+.medico-appointment:hover::before, .medico-appointment[aria-pressed="true"]::before { transform: scaleY(1); }
+.medico-time { color: var(--pa-azul); font-family: var(--font-titulos); }
+.paciente-cita:hover { box-shadow: var(--pa-sombra-alta); border-color: rgba(24, 190, 210, 0.4) !important; }
+.admin-list li { transition: background-color 0.2s ease; border-radius: 14px; }
+.admin-list li:hover { background: var(--pa-celeste); }
+
+/* Insignias de estado */
+.medico-badge, .citas-badge { border-radius: 999px; font-weight: 600; letter-spacing: 0.2px; }
+.estado-confirmada, .citas-badge.is-confirmed { background: #e0f6f9 !important; color: #08788a !important; }
+.estado-programada { background: #fff4e0; color: #8a5a12; }
+
+/* Mensajes */
+.medico-error, .citas-notice.is-error { border-radius: 14px; border-left: 4px solid #c72939; animation: pa-deslizar 0.35s var(--pa-curva) both; }
+.admin-success, .paciente-success, .disponibilidad-success, .citas-notice:not(.is-error) {
+  border-radius: 14px;
+  border-left: 4px solid var(--pa-turquesa);
+  background: #e9f9fb !important;
+  color: var(--pa-marino) !important;
+  animation: pa-deslizar 0.35s var(--pa-curva) both;
+}
+.medico-empty .medico-icon { animation: pa-latido 2.6s ease-in-out infinite; }
+
+/* ---------- Inicio de sesión ---------- */
+.login-content { padding-top: 40px; }
+.login-intro { text-align: center; }
+.login-logo-grande { margin: 0 auto 22px; animation: pa-aparecer 0.7s var(--pa-curva) both; }
+.login-logo-grande .marca-icono { animation: pa-flotar-suave 5s ease-in-out 0.8s infinite alternate; }
+.login-card { border-radius: 22px; overflow: hidden; }
+.login-card::before { content: ""; display: block; height: 4px; background: linear-gradient(90deg, var(--pa-marino), var(--pa-turquesa-claro), var(--pa-menta)); }
+.login-button { width: 100%; }
+.login-help-icon { background: var(--pa-celeste) !important; color: var(--pa-azul) !important; }
+
+/* ---------- Reporte ---------- */
+.serie-0 { fill: #062b59; background: #062b59; }
+.serie-1 { fill: #18bed2; background: #18bed2; }
+.serie-2 { fill: #074d8d; background: #074d8d; }
+.serie-3 { fill: #64ebd0; background: #64ebd0; }
+.reporte-grafico rect { transition: opacity 0.2s ease, filter 0.2s ease; transform-box: fill-box; transform-origin: bottom; animation: pa-crecer 0.7s var(--pa-curva) both; }
+.reporte-grafico:hover rect { opacity: 0.55; }
+.reporte-grafico rect:hover { opacity: 1; filter: brightness(1.1); }
+.reporte-tabla tbody tr { transition: background-color 0.2s ease; }
+.reporte-tabla tbody tr:hover { background: var(--pa-celeste); }
+
+/* ---------- Pie de página ---------- */
+.medico-footer, .citas-footer { color: var(--pa-texto-suave); }
+
+/* ---------- Botón «volver arriba» (efectos-ui.js) ---------- */
+.pa-arriba {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 40;
+  width: 46px;
+  height: 46px;
+  border: none;
+  border-radius: 50%;
+  background: var(--pa-degradado-boton);
+  color: #fff;
+  font-size: 20px;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(6, 47, 94, 0.3);
+  opacity: 0;
+  transform: translateY(16px) scale(0.9);
+  pointer-events: none;
+  transition: opacity 0.3s ease, transform 0.3s var(--pa-curva);
+}
+.pa-arriba.visible { opacity: 1; transform: none; pointer-events: auto; }
+.pa-arriba:hover { filter: brightness(1.12); }
+
+/* ---------- Animaciones de entrada ---------- */
+.medico-heading, .citas-heading, .login-card, .medico-toolbar,
+.medico-stat, .medico-card, .citas-card, .reporte-card, .paciente-cita, .admin-list li {
+  animation: pa-aparecer 0.55s var(--pa-curva) both;
+}
+.medico-stat:nth-child(2), .medico-card:nth-child(2), .paciente-cita:nth-child(2), .admin-list li:nth-child(2) { animation-delay: 0.06s; }
+.medico-stat:nth-child(3), .medico-card:nth-child(3), .paciente-cita:nth-child(3), .admin-list li:nth-child(3) { animation-delay: 0.12s; }
+.medico-stat:nth-child(4), .paciente-cita:nth-child(4), .admin-list li:nth-child(4) { animation-delay: 0.18s; }
+
+@keyframes pa-aparecer { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes pa-deslizar { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+@keyframes pa-onda { to { transform: scale(2.6); opacity: 0; } }
+@keyframes pa-flotar { from { transform: translate(0, 0); } to { transform: translate(-24px, -16px); } }
+@keyframes pa-flotar-suave { from { transform: translateY(0); } to { transform: translateY(-6px); } }
+@keyframes pa-latido { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@keyframes pa-crecer { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+@media (max-width: 640px) {
+  .medico-heading, .citas-heading { padding: 22px; }
+  .marca-texto { font-size: 19px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* ---------- Ajustes de tonos heredados (verdes → paleta de la clínica) ---------- */
+.citas-patient, .citas-count, .agendador-reprogramar, .paciente-confirm, .disponibilidad-confirm, .admin-info {
+  background: var(--pa-celeste) !important;
+  border-color: #cfe6f3 !important;
+}
+.citas-count strong, .citas-count span { color: var(--pa-marino); }
+.citas-patient-history, .citas-submit { background: #f8fbfe !important; }
+.citas-empty > span, .citas-step h3 > span:first-child { background: var(--pa-celeste) !important; color: var(--pa-azul) !important; border-color: #cfe6f3 !important; }
+.disponibilidad-slots span { background: var(--pa-celeste) !important; color: var(--pa-marino) !important; }
+.citas-slot { border-color: var(--pa-borde) !important; border-radius: 10px !important; transition: transform 0.2s var(--pa-curva), background-color 0.2s ease; }
+.citas-slot:hover { transform: translateY(-1px); background: var(--pa-celeste) !important; }
+.citas-slot.is-selected {
+  background: var(--pa-degradado-boton) !important;
+  color: #fff !important;
+  border-color: transparent !important;
+}
+.serie-4 { fill: #0a9bb9; background: #0a9bb9; }
+.serie-5 { fill: #9fb3c8; background: #9fb3c8; }
+.login-contact { background: var(--pa-fondo) !important; }
+
+/* ---------- Correcciones de la marca y espaciados ---------- */
+.medico-brand > span.marca, .citas-brand > span.marca, .login-brand > span.marca {
+  width: auto;
+  height: auto;
+  display: inline-flex;
+  background: none;
+  border-radius: 0;
+  color: inherit;
+}
+.medico-brand, .citas-brand, .login-brand { flex-wrap: nowrap; white-space: nowrap; }
+.login-logo-grande { display: flex; width: max-content; }
+.paciente-cita { padding: 20px 22px; margin-bottom: 14px; }
+.paciente-cita .paciente-confirm { border-radius: 16px; }
+.reporte-controles { flex-wrap: wrap; }
+.reporte-controles .btn { flex-shrink: 0; white-space: nowrap; padding-inline: 18px; }
