@@ -1,6 +1,9 @@
 export const EstadoCita = Object.freeze({
   PROGRAMADA: "PROGRAMADA",
+  CONFIRMADA: "CONFIRMADA",
   ATENDIDA: "ATENDIDA",
   CANCELADA: "CANCELADA",
   INASISTENCIA: "INASISTENCIA"
 });
+
+export const ESTADOS_PENDIENTES = Object.freeze([EstadoCita.PROGRAMADA, EstadoCita.CONFIRMADA]);

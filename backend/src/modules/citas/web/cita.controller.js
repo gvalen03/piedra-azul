@@ -1,23 +1,24 @@
 export function crearCitaController({ citaService }) {
   return {
-    cancelar: async (request, reply) => reply.send(await citaService.cancelar(request.params.id, request.user.sub)),
-    cancelarPorPaciente: async (request, reply) => {
+    cancelar: async (request, reply) => {
       try {
-        return reply.send(await citaService.cancelarPorPaciente(request.params.id, request.pacienteId, request.body.justificacion));
+        return reply.send(await citaService.cancelar(request.params.id, request.user.sub, request.body));
       } catch (error) {
-        return reply.code(error.statusCode || 500).send({ error: error.message || "No se pudo cancelar la cita" });
+        if (!error.statusCode) throw error;
+        return reply.code(error.statusCode).send({
+          error: error.message,
+          ...(error.plazoMinimoHoras !== undefined && { plazoMinimoHoras: error.plazoMinimoHoras })
+        });
       }
     },
-    marcarInasistencia: async (request, reply) => {
+    cancelarPorPaciente: async (request, reply) => {
       try {
-        return reply.send(await citaService.marcarInasistencia(
-          request.params.id,
-          request.profesionalId,
-          request.user.sub
-        ));
+        return reply.send(await citaService.cancelarPorPaciente(request.params.id, request.pacienteId, request.body));
       } catch (error) {
-        return reply.code(error.statusCode || 500).send({
-          error: error.message || "No se pudo registrar la inasistencia"
+        if (!error.statusCode) throw error;
+        return reply.code(error.statusCode).send({
+          error: error.message,
+          ...(error.plazoMinimoHoras !== undefined && { plazoMinimoHoras: error.plazoMinimoHoras })
         });
       }
     },
@@ -81,12 +82,58 @@ export function crearCitaController({ citaService }) {
           error.message ||
           "Error al agendar la cita";
 
+        if (error.statusCode === 409) {
+          return reply.code(409).send({ error: mensaje });
+        }
+
         if (
           mensaje.includes(
             "no está disponible"
           ) ||
           mensaje.includes(
             "ya se encuentra reservado"
+          )
+        ) {
+          return reply.code(409).send({
+            error: mensaje
+          });
+        }
+
+        return reply.code(500).send({
+          error: mensaje
+        });
+      }
+    },
+
+    confirmar: async (request, reply) => {
+      try {
+        const { id } = request.params;
+
+        const cita =
+          await citaService.confirmar(id, request.user.sub);
+
+        return reply.send(cita);
+
+      } catch (error) {
+        const mensaje = error.message || "Error al confirmar la cita";
+        if (error.statusCode) return reply.code(error.statusCode).send({ error: mensaje });
+
+        if (
+          mensaje.includes(
+            "Cita no encontrada"
+          )
+        ) {
+          return reply.code(404).send({
+            error: mensaje
+          });
+        }
+
+        if (
+          mensaje.includes(
+            "ya se encuentra confirmada"
+          ) ||
+          mensaje.includes(
+            "Solo se pueden confirmar"
           )
         ) {
           return reply.code(409).send({

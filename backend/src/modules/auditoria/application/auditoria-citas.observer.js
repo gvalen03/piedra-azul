@@ -7,7 +7,8 @@ import { TipoEvento } from "../domain/tipo-evento.js";
 const EVENTOS = Object.freeze({
   "cita.creada": { tipo: TipoEvento.CITA_CREADA, texto: "Cita agendada" },
   "cita.confirmada": { tipo: TipoEvento.CITA_CONFIRMADA, texto: "Cita confirmada" },
-  "cita.cancelada": { tipo: TipoEvento.CITA_CANCELADA, texto: "Cita cancelada" }
+  "cita.cancelada": { tipo: TipoEvento.CITA_CANCELADA, texto: "Cita cancelada" },
+  "cita.inasistencia": { tipo: TipoEvento.CITA_INASISTENCIA, texto: "Paciente no asistió a la cita" }
 });
 
 const fechaTexto = f => f instanceof Date
@@ -36,7 +37,11 @@ export class AuditoriaCitasObserver {
         entidadId: String(cita.id),
         realizadoPor: cita.actor || "sistema",
         moduloOrigen: "citas",
-        datosAdicionales: JSON.stringify({ estado: cita.estado, justificacion: cita.justificacion_cancelacion ?? null })
+        datosAdicionales: JSON.stringify({
+          estado: cita.estado,
+          motivo: cita.motivo_cancelacion ?? null,
+          justificacion: cita.justificacion_cancelacion ?? null
+        })
       });
     } catch (error) {
       this.logger.error?.({ err: error, evento: tipoEvento }, "No se pudo auditar el evento de cita");

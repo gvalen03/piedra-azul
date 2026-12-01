@@ -21,7 +21,7 @@
 .medico-day-controls { display: flex; gap: 6px; }
 .medico-refresh { margin-left: auto; min-height: 44px; font-size: 13px; }
 .medico-page button:disabled { cursor: wait; opacity: .6; }
-.medico-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 18px; margin: 22px 0; }
+.medico-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 18px; margin: 22px 0; }
 .medico-stat { padding: 22px; border: 1px solid #dfe5e3; border-radius: 14px; background: white; }
 .medico-stat:first-child { background: #edf4f1; }
 .medico-stat > span { color: var(--color-primary); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
@@ -45,6 +45,7 @@
 .medico-time small, .medico-patient small { display: block; font-size: 11px; color: var(--color-text-secondary); margin-top: 6px; font-weight: 400; }
 .medico-patient { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
 .medico-badge { font-size: 10px; padding: 6px 8px; border-radius: 6px; background: #f7f1e5; color: #775b23; }
+.estado-confirmada { background: #e8f1f1; color: #2f5d62; }
 .estado-atendida { background: #e7f2e9; color: #326943; }
 .estado-cancelada { background: #faedeb; color: #95433b; }
 .medico-detail-body { padding: 25px; }
@@ -89,3 +90,9 @@
 .disponibilidad-slots span, .disponibilidad-success { background:#e8f1ef; color:var(--color-primary); border-radius:8px; padding:12px; font-size:13px; }
 .disponibilidad-confirm { padding:12px; background:#f5f8f7; border-radius:8px; margin-top:12px; }
 @media(max-width:400px) { .disponibilidad-row { grid-template-columns:1fr; } }
+.estado-inasistencia { background: #ecebf3; color: #4b4673; }
+/* CR-03: marcar «No asistió» */
+.medico-no-asistio { margin-top: 18px; padding-top: 16px; border-top: 1px solid #edf1ef; }
+.medico-no-asistio p { font-size: 13px; line-height: 1.6; margin: 0 0 12px; }
+.medico-no-asistio-acciones { display: flex; flex-wrap: wrap; gap: 10px; }
+.medico-no-asistio-acciones button { margin-top: 0; }
