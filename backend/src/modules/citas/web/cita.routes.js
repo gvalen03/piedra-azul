@@ -68,7 +68,7 @@ export async function citaRoutes(fastify) {
   });
 
   // CR-03: el médico marca «No asistió» en una cita de su agenda.
-  fastify.patch("/mi-agenda/:id/no-asistio", {
+  fastify.patch("/mi-agenda/:id/inasistencia", {
     schema: confirmarCitaSchema,
     preHandler: [fastify.authenticate, authorize("MEDICO_TERAPISTA")]
   }, async (request, reply) => {
@@ -77,7 +77,7 @@ export async function citaRoutes(fastify) {
       return reply.code(403).send({ error: "Tu usuario no tiene un profesional asociado. Contacta al administrador." });
     }
     try {
-      return await fastify.citaService.marcarNoAsistio(request.params.id, profesionalId, request.user.sub);
+      return await fastify.citaService.marcarInasistencia(request.params.id, profesionalId, request.user.sub);
     } catch (error) {
       if (!error.statusCode) throw error;
       return reply.code(error.statusCode).send({ error: error.message });

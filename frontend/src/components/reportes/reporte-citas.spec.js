@@ -51,24 +51,24 @@ test("CR-03: el reporte diferencia atendidas, no asistidas, canceladas y pendien
     anio: 2026,
     profesionales: [
       { profesionalId: 1, nombre: "Laura", apellido: "García", citasPorMes: Array(12).fill(0).map((_, i) => (i === 10 ? 6 : 0)), totalAnual: 6,
-        porEstado: { atendidas: [0,0,0,0,0,0,0,0,0,0,3,0], noAsistio: [0,0,0,0,0,0,0,0,0,0,1,0], canceladas: [0,0,0,0,0,0,0,0,0,0,2,0], pendientes: Array(12).fill(0) } },
+        porEstado: { atendidas: [0,0,0,0,0,0,0,0,0,0,3,0], inasistencias: [0,0,0,0,0,0,0,0,0,0,1,0], canceladas: [0,0,0,0,0,0,0,0,0,0,2,0], pendientes: Array(12).fill(0) } },
       { profesionalId: 2, nombre: "Pedro", apellido: "Ruiz", citasPorMes: Array(12).fill(0).map((_, i) => (i === 10 ? 1 : 0)), totalAnual: 1,
-        porEstado: { atendidas: Array(12).fill(0), noAsistio: [0,0,0,0,0,0,0,0,0,0,1,0], canceladas: Array(12).fill(0), pendientes: Array(12).fill(0) } }
+        porEstado: { atendidas: Array(12).fill(0), inasistencias: [0,0,0,0,0,0,0,0,0,0,1,0], canceladas: Array(12).fill(0), pendientes: Array(12).fill(0) } }
     ]
   };
   const r = normalizarReporte(conEstados);
-  assert.deepEqual(ESTADOS_REPORTE.map(e => e.etiqueta), ["Atendidas", "No asistió", "Canceladas", "Pendientes"]);
-  assert.deepEqual(r.totalesEstado, { atendidas: 3, noAsistio: 2, canceladas: 2, pendientes: 0 });
-  assert.deepEqual(r.profesionales[0].totalesPorEstado, { atendidas: 3, noAsistio: 1, canceladas: 2, pendientes: 0 });
+  assert.deepEqual(ESTADOS_REPORTE.map(e => e.etiqueta), ["Atendidas", "Inasistencias", "Canceladas", "Pendientes"]);
+  assert.deepEqual(r.totalesEstado, { atendidas: 3, inasistencias: 2, canceladas: 2, pendientes: 0 });
+  assert.deepEqual(r.profesionales[0].totalesPorEstado, { atendidas: 3, inasistencias: 1, canceladas: 2, pendientes: 0 });
   const geo = geometriaApiladas(r, { ancho: 760, alto: 300 });
   const noviembre = geo.segmentos.filter(s => s.mes === 10);
-  assert.deepEqual(noviembre.map(s => [s.clave, s.valor]), [["atendidas", 3], ["noAsistio", 2], ["canceladas", 2]]);
+  assert.deepEqual(noviembre.map(s => [s.clave, s.valor]), [["atendidas", 3], ["inasistencias", 2], ["canceladas", 2]]);
   // Los segmentos se apilan sin huecos: cada uno empieza donde termina el anterior.
   for (let i = 1; i < noviembre.length; i++) assert.ok(Math.abs(noviembre[i].y + noviembre[i].alto - noviembre[i - 1].y) < 1e-9);
 });
 
 test("CR-03: si la API no envía estados, el reporte sigue funcionando", () => {
   const r = normalizarReporte(respuesta);
-  assert.deepEqual(r.totalesEstado, { atendidas: 0, noAsistio: 0, canceladas: 0, pendientes: 0 });
+  assert.deepEqual(r.totalesEstado, { atendidas: 0, inasistencias: 0, canceladas: 0, pendientes: 0 });
   assert.equal(geometriaApiladas(r, { ancho: 760, alto: 300 }).segmentos.length, 0);
 });

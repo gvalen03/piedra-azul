@@ -1,6 +1,6 @@
 import { Cita } from "../domain/cita.entity.js";
 import { EstadoCita } from "../domain/estado-cita.js";
-import { motivoNoPuedeMarcarNoAsistio } from "../domain/regla-no-asistio.js";
+import { motivoNoPuedeMarcarInasistencia } from "../domain/regla-inasistencia.js";
 import { serializarCsv } from "../../../shared/csv/csv.js";
 import {
   PLAZO_POR_DEFECTO_HORAS,
@@ -24,7 +24,7 @@ const ENCABEZADOS_CSV = [
 const SERVICIO_POR_TIPO = { MEDICO: "Consulta médica", TERAPISTA: "Terapia" };
 const ETIQUETA_ESTADO_CSV = {
   PROGRAMADA: "Programada", CONFIRMADA: "Confirmada", ATENDIDA: "Atendida",
-  CANCELADA: "Cancelada", NO_ASISTIO: "No asistió"
+  CANCELADA: "Cancelada", INASISTENCIA: "Inasistencia"
 };
 
 const esFechaValida = (fecha) => {
@@ -244,15 +244,15 @@ export class CitaService {
   }
 
   // CR-03: el médico marca que el paciente no llegó a la cita.
-  async marcarNoAsistio(id, profesionalId, actor) {
-    const cita = await this.citaRepository.marcarNoAsistio(id, profesionalId);
+  async marcarInasistencia(id, profesionalId, actor) {
+    const cita = await this.citaRepository.marcarInasistencia(id, profesionalId);
     if (!cita) {
       const actual = await this.citaRepository.buscarPorId(id);
-      const motivo = motivoNoPuedeMarcarNoAsistio(actual, profesionalId) ??
+      const motivo = motivoNoPuedeMarcarInasistencia(actual, profesionalId) ??
         { statusCode: 409, mensaje: "La cita cambió. Actualiza tu agenda." };
       throw Object.assign(new Error(motivo.mensaje), { statusCode: motivo.statusCode });
     }
-    this.publicar("cita.no_asistio", { ...cita, actor });
+    this.publicar("cita.inasistencia", { ...cita, actor });
     return cita;
   }
 

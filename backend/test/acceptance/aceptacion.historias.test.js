@@ -114,41 +114,41 @@ describe("CR-03 Nuevo estado «No asistió»", opts, () => {
   before(() => { pool = db(); });
   after(() => pool.end());
 
-  it("CA-01 Dado una cita de hoy, cuando el médico marca «No asistió», entonces queda en estado NO_ASISTIO", async () => {
+  it("CA-01 Dado una cita de hoy, cuando el médico marca «No asistió», entonces queda en estado INASISTENCIA", async () => {
     const id = await crearCita(1, fechaMas(0), "05:00");
-    const r = await api("PATCH", `/api/citas/mi-agenda/${id}/no-asistio`, { como: "medico" });
+    const r = await api("PATCH", `/api/citas/mi-agenda/${id}/inasistencia`, { como: "medico" });
     assert.equal(r.status, 200, JSON.stringify(r.datos));
-    assert.equal(r.datos.estado, "NO_ASISTIO");
+    assert.equal(r.datos.estado, "INASISTENCIA");
   });
 
   it("CA-02 Dado una cita de un día pasado, cuando el médico la marca, entonces se acepta; y una cita futura se rechaza (409)", async () => {
     const pasada = await crearCita(1, fechaMas(-3), "05:30");
-    assert.equal((await api("PATCH", `/api/citas/mi-agenda/${pasada}/no-asistio`, { como: "medico" })).status, 200);
+    assert.equal((await api("PATCH", `/api/citas/mi-agenda/${pasada}/inasistencia`, { como: "medico" })).status, 200);
     const futura = await crearCita(1, fechaMas(3), "05:30");
-    const r = await api("PATCH", `/api/citas/mi-agenda/${futura}/no-asistio`, { como: "medico" });
+    const r = await api("PATCH", `/api/citas/mi-agenda/${futura}/inasistencia`, { como: "medico" });
     assert.equal(r.status, 409);
     assert.match(r.datos.error, /del día o de días pasados/);
   });
 
   it("CA-03 Dado una cita ya marcada o atendida, cuando intento marcarla, entonces se rechaza (409)", async () => {
     const atendida = await crearCita(1, fechaMas(-4), "06:00", "ATENDIDA");
-    assert.equal((await api("PATCH", `/api/citas/mi-agenda/${atendida}/no-asistio`, { como: "medico" })).status, 409);
+    assert.equal((await api("PATCH", `/api/citas/mi-agenda/${atendida}/inasistencia`, { como: "medico" })).status, 409);
   });
 
   it("CA-04 Dado que no soy médico, cuando intento marcar «No asistió», entonces se deniega (403)", async () => {
     const id = await crearCita(1, fechaMas(-5), "06:00");
     for (const como of ["paciente", "agendador"]) {
-      assert.equal((await api("PATCH", `/api/citas/mi-agenda/${id}/no-asistio`, { como })).status, 403);
+      assert.equal((await api("PATCH", `/api/citas/mi-agenda/${id}/inasistencia`, { como })).status, 403);
     }
   });
 
-  it("CA-05 Dado una cita marcada, cuando consulto el historial del paciente por cédula (RF-05), entonces muestra el estado NO_ASISTIO", async () => {
+  it("CA-05 Dado una cita marcada, cuando consulto el historial del paciente por cédula (RF-05), entonces muestra el estado INASISTENCIA", async () => {
     const id = await crearCita(1, fechaMas(-6), "06:30");
-    await api("PATCH", `/api/citas/mi-agenda/${id}/no-asistio`, { como: "medico" });
+    await api("PATCH", `/api/citas/mi-agenda/${id}/inasistencia`, { como: "medico" });
     const r = await api("GET", "/api/pacientes/1/citas", { como: "agendador" });
     assert.equal(r.status, 200);
     const citas = Array.isArray(r.datos) ? r.datos : r.datos.citas;
-    assert.equal(citas.find(c => Number(c.id) === Number(id))?.estado, "NO_ASISTIO");
+    assert.equal(citas.find(c => Number(c.id) === Number(id))?.estado, "INASISTENCIA");
   });
 
   it("CA-06 Dado citas atendidas, canceladas y no asistidas, cuando consulto el reporte (RF-07), entonces vienen diferenciadas", async () => {
@@ -156,8 +156,8 @@ describe("CR-03 Nuevo estado «No asistió»", opts, () => {
     const r = await api("GET", `/api/reportes/citas?anio=${anioActual}`, { como: "agendador" });
     assert.equal(r.status, 200);
     const p = r.datos.profesionales.find(x => x.profesionalId === 1);
-    assert.ok(p.totalesPorEstado.noAsistio >= 1, "cuenta las no asistidas");
-    for (const estado of ["atendidas", "canceladas", "noAsistio", "pendientes"]) assert.equal(p.porEstado[estado].length, 12);
+    assert.ok(p.totalesPorEstado.inasistencias >= 1, "cuenta las no asistidas");
+    for (const estado of ["atendidas", "canceladas", "inasistencias", "pendientes"]) assert.equal(p.porEstado[estado].length, 12);
     const suma = Object.values(p.totalesPorEstado).reduce((a, b) => a + b, 0);
     assert.equal(suma, p.totalAnual, "los estados suman el total");
   });

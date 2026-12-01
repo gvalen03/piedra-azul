@@ -26,13 +26,13 @@ test("Observer: un fallo del observador no se propaga al sujeto", async () => {
   assert.equal(errores.length, 1);
 });
 
-test("CR-03: el observador audita cita.no_asistio", async () => {
+test("CR-03: el observador audita cita.inasistencias", async () => {
   const registros = [];
   const bus = new EventEmitter();
   new AuditoriaCitasObserver({ auditoriaService: { registrar: async r => registros.push(r) } }).suscribir(bus);
-  bus.emit("cita.no_asistio", { id: 9, fecha: "2026-12-01", hora_inicio: "08:00:00", estado: "NO_ASISTIO", actor: "kc-medico1" });
+  bus.emit("cita.inasistencia", { id: 9, fecha: "2026-12-01", hora_inicio: "08:00:00", estado: "INASISTENCIA", actor: "kc-medico1" });
   await new Promise(r => setImmediate(r));
-  assert.equal(registros[0].tipoEvento, "CITA_NO_ASISTIO");
+  assert.equal(registros[0].tipoEvento, "CITA_INASISTENCIA");
   assert.equal(registros[0].realizadoPor, "kc-medico1");
   assert.match(registros[0].descripcion, /no asistió/);
 });

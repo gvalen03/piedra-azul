@@ -225,7 +225,7 @@ export class CitaRepository {
         COUNT(c.id)::integer AS cantidad,
         COUNT(c.id) FILTER (WHERE c.estado = 'ATENDIDA')::integer AS atendidas,
         COUNT(c.id) FILTER (WHERE c.estado = 'CANCELADA')::integer AS canceladas,
-        COUNT(c.id) FILTER (WHERE c.estado = 'NO_ASISTIO')::integer AS no_asistio,
+        COUNT(c.id) FILTER (WHERE c.estado = 'INASISTENCIA')::integer AS inasistencias,
         COUNT(c.id) FILTER (WHERE c.estado IN ('PROGRAMADA', 'CONFIRMADA'))::integer AS pendientes
       FROM citas c
       JOIN profesionales pr ON pr.id = c.profesional_id
@@ -239,7 +239,7 @@ export class CitaRepository {
       [anio, profesionalId]
     );
 
-    const estados = { atendidas: "atendidas", canceladas: "canceladas", noAsistio: "no_asistio", pendientes: "pendientes" };
+    const estados = { atendidas: "atendidas", canceladas: "canceladas", inasistencias: "inasistencias", pendientes: "pendientes" };
     const profesionales = new Map();
     for (const row of result.rows) {
       const profesionalId = Number(row.profesional_id);
@@ -408,12 +408,12 @@ export class CitaRepository {
 
   // CR-03: marcar «No asistió». La regla va en el WHERE para que sea atómica
   // (cita del profesional, pendiente y del día o de días pasados en Colombia).
-  // La auditoría la registra el observador del evento cita.no_asistio.
-  async marcarNoAsistio(id, profesionalId) {
+  // La auditoría la registra el observador del evento cita.inasistencias.
+  async marcarInasistencia(id, profesionalId) {
     const result = await this.db.query(
       `
       UPDATE citas
-      SET estado = 'NO_ASISTIO',
+      SET estado = 'INASISTENCIA',
           updated_at = CURRENT_TIMESTAMP
       WHERE id = $1
         AND profesional_id = $2
