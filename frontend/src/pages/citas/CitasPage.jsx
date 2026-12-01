@@ -1,3 +1,4 @@
+import Logo from "../../components/comunes/Logo.jsx";
 import "../../styles/modules/citas.css";
 import { etiquetaEstado } from "../../services/estados-cita.js";
 
@@ -499,11 +500,7 @@ function CitasPage() {
           class="citas-brand"
           href="/citas"
         >
-          <span aria-hidden="true">
-            ✚
-          </span>
-
-          PiedraAzul
+          <Logo />
         </A>
 
         <div class="citas-header-actions">
