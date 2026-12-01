@@ -1,0 +1,148 @@
+name: piedra-azul
+
+# Entorno local completo. Render despliega cada servicio Docker por separado
+# mediante render.yaml; Docker Compose no se ejecuta como un único servicio en Render.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-piedraazul}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-piedraazul_local}
+      POSTGRES_DB: ${POSTGRES_DB:-piedra_azul}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/00-create-keycloak-database.sql:/docker-entrypoint-initdb.d/00-create-keycloak-database.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrator:
+    image: postgres:16-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGUSER: ${POSTGRES_USER:-piedraazul}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-piedraazul_local}
+      PGDATABASE: ${POSTGRES_DB:-piedra_azul}
+    volumes:
+      - ./backend/src/shared/db/migrations:/migrations:ro
+    # 010 y 011 migran la base histórica anterior; una instalación nueva no las necesita.
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        for migration in \
+          /migrations/001_create_personas.sql \
+          /migrations/002_create_pacientes.sql \
+          /migrations/003_create_profesionales.sql \
+          /migrations/004_create_usuarios.sql \
+          /migrations/005_create_disponibilidades.sql \
+          /migrations/006_create_citas.sql \
+          /migrations/007_create_historial.sql \
+          /migrations/008_create_auditoria.sql \
+          /migrations/009_add_keycloak_subject.sql \
+          /migrations/012_create_aprovisionamientos_usuarios.sql \
+          /migrations/013_sync_linked_account_status.sql \
+          /migrations/014_add_cancelacion_paciente_citas.sql \
+          /migrations/015_add_inasistencia_citas.sql \
+          /migrations/016_remove_confirmada_citas.sql; do
+          echo "Aplicando $${migration##*/}"
+          psql -v ON_ERROR_STOP=1 -f "$$migration"
+        done
+    restart: "no"
+
+  keycloak:
+    build:
+      context: ./backend/keycloak
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: ${POSTGRES_USER:-piedraazul}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-piedraazul_local}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-cambia-esta-clave-local}
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8081}
+      KC_HOSTNAME_STRICT: "false"
+      PORT: 8080
+    ports:
+      - "${KEYCLOAK_PORT:-8081}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+
+  floci:
+    image: floci/floci:latest
+    environment:
+      FLOCI_STORAGE_MODE: hybrid
+      FLOCI_STORAGE_PERSISTENT_PATH: /app/data
+    ports:
+      - "${FLOCI_PORT:-4566}:4566"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - floci_data:/app/data
+
+  api:
+    build:
+      context: ./backend
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-piedra_azul}
+      DB_USER: ${POSTGRES_USER:-piedraazul}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-piedraazul_local}
+      DB_SSL: "false"
+      AUTH_PROVIDER: keycloak
+      KEYCLOAK_ISSUER: http://keycloak:8080/realms/piedra-azul
+      KEYCLOAK_AUDIENCE: piedra-azul-api
+      KEYCLOAK_CLIENT_ID: piedra-azul-api
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/piedra-azul/protocol/openid-connect/certs
+      KEYCLOAK_PROVISIONER_CLIENT_ID: piedra-azul-provisioner
+      KEYCLOAK_PROVISIONER_CLIENT_SECRET: ${KEYCLOAK_PROVISIONER_CLIENT_SECRET:-}
+      CORS_ORIGINS: http://localhost:5173
+      AWS_REGION: us-east-1
+      AWS_ENDPOINT_URL: http://floci:4566
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET:-piedra-azul-archivos}
+    ports:
+      - "${API_PORT:-3000}:3000"
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_started
+      floci:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:${API_PORT:-3000}/api
+        VITE_AUTH_PROVIDER: keycloak
+        VITE_KEYCLOAK_URL: http://localhost:${KEYCLOAK_PORT:-8081}
+        VITE_KEYCLOAK_REALM: piedra-azul
+        VITE_KEYCLOAK_CLIENT_ID: piedra-azul-api
+    environment:
+      PORT: 80
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+    depends_on:
+      api:
+        condition: service_started
+
+volumes:
+  postgres_data:
+  keycloak_data:
+  floci_data:
