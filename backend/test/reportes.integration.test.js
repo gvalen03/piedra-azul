@@ -56,7 +56,7 @@ test("integración PostgreSQL: reporte anual de citas y permisos por rol", { ski
         (1, 1, '2026-01-10', 'PROGRAMADA'),
         (2, 1, '2026-01-20', 'CANCELADA'),
         (3, 1, '2026-12-05', 'ATENDIDA'),
-        (6, 1, '2026-12-06', 'NO_ASISTIO'),
+        (6, 1, '2026-12-06', 'INASISTENCIA'),
         (4, 2, '2026-04-15', 'CONFIRMADA'),
         (5, 2, '2025-04-15', 'PROGRAMADA');
     `);
@@ -95,8 +95,8 @@ test("integración PostgreSQL: reporte anual de citas y permisos por rol", { ski
     assert.equal(allReport.meses.length, 12);
     const base = ({ profesionalId, nombre, apellido, citasPorMes, totalAnual }) => ({ profesionalId, nombre, apellido, citasPorMes, totalAnual });
     // CR-03: el reporte diferencia atendidas, canceladas y no asistidas.
-    assert.deepEqual(allReport.profesionales[0].totalesPorEstado, { atendidas: 1, canceladas: 1, noAsistio: 1, pendientes: 1 });
-    assert.deepEqual(allReport.profesionales[0].porEstado.noAsistio, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    assert.deepEqual(allReport.profesionales[0].totalesPorEstado, { atendidas: 1, canceladas: 1, inasistencias: 1, pendientes: 1 });
+    assert.deepEqual(allReport.profesionales[0].porEstado.inasistencias, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
     assert.deepEqual(allReport.profesionales.map(base), [
       {
         profesionalId: 1,

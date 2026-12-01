@@ -8,7 +8,7 @@ const EVENTOS = Object.freeze({
   "cita.creada": { tipo: TipoEvento.CITA_CREADA, texto: "Cita agendada" },
   "cita.confirmada": { tipo: TipoEvento.CITA_CONFIRMADA, texto: "Cita confirmada" },
   "cita.cancelada": { tipo: TipoEvento.CITA_CANCELADA, texto: "Cita cancelada" },
-  "cita.no_asistio": { tipo: TipoEvento.CITA_NO_ASISTIO, texto: "Paciente no asistió a la cita" }
+  "cita.inasistencia": { tipo: TipoEvento.CITA_INASISTENCIA, texto: "Paciente no asistió a la cita" }
 });
 
 const fechaTexto = f => f instanceof Date

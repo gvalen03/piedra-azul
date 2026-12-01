@@ -26,7 +26,7 @@ export function escalaY(maximo) {
 // CR-03: estados que el reporte diferencia, en el orden en que se apilan.
 export const ESTADOS_REPORTE = [
   { clave: "atendidas", etiqueta: "Atendidas" },
-  { clave: "noAsistio", etiqueta: "No asistió" },
+  { clave: "inasistencias", etiqueta: "Inasistencias" },
   { clave: "canceladas", etiqueta: "Canceladas" },
   { clave: "pendientes", etiqueta: "Pendientes" }
 ];

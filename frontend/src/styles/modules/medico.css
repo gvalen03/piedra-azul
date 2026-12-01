@@ -90,7 +90,7 @@
 .disponibilidad-slots span, .disponibilidad-success { background:#e8f1ef; color:var(--color-primary); border-radius:8px; padding:12px; font-size:13px; }
 .disponibilidad-confirm { padding:12px; background:#f5f8f7; border-radius:8px; margin-top:12px; }
 @media(max-width:400px) { .disponibilidad-row { grid-template-columns:1fr; } }
-.estado-no_asistio { background: #ecebf3; color: #4b4673; }
+.estado-inasistencia { background: #ecebf3; color: #4b4673; }
 /* CR-03: marcar «No asistió» */
 .medico-no-asistio { margin-top: 18px; padding-top: 16px; border-top: 1px solid #edf1ef; }
 .medico-no-asistio p { font-size: 13px; line-height: 1.6; margin: 0 0 12px; }

@@ -9,9 +9,9 @@ test("obtiene el reporte anual agrupado y rellena meses sin citas", async () => 
       consulta = { sql, params };
       return {
         rows: [
-          { profesional_id: "3", nombre: "Ana", apellido: "Pérez", mes: 1, cantidad: 2, atendidas: 1, canceladas: 1, no_asistio: 0, pendientes: 0 },
-          { profesional_id: "3", nombre: "Ana", apellido: "Pérez", mes: 4, cantidad: 1, atendidas: 0, canceladas: 0, no_asistio: 1, pendientes: 0 },
-          { profesional_id: "8", nombre: "Luis", apellido: "Rojas", mes: 12, cantidad: 3, atendidas: 0, canceladas: 0, no_asistio: 0, pendientes: 3 }
+          { profesional_id: "3", nombre: "Ana", apellido: "Pérez", mes: 1, cantidad: 2, atendidas: 1, canceladas: 1, inasistencias: 0, pendientes: 0 },
+          { profesional_id: "3", nombre: "Ana", apellido: "Pérez", mes: 4, cantidad: 1, atendidas: 0, canceladas: 0, inasistencias: 1, pendientes: 0 },
+          { profesional_id: "8", nombre: "Luis", apellido: "Rojas", mes: 12, cantidad: 3, atendidas: 0, canceladas: 0, inasistencias: 0, pendientes: 3 }
         ]
       };
     }
@@ -23,11 +23,11 @@ test("obtiene el reporte anual agrupado y rellena meses sin citas", async () => 
   assert.match(consulta.sql, /make_date\(\$1::integer, 1, 1\)/);
   assert.match(consulta.sql, /make_date\(\$1::integer \+ 1, 1, 1\)/);
   const base = ({ profesionalId, nombre, apellido, citasPorMes, totalAnual }) => ({ profesionalId, nombre, apellido, citasPorMes, totalAnual });
-  assert.match(consulta.sql, /FILTER \(WHERE c\.estado = 'NO_ASISTIO'\)/);
+  assert.match(consulta.sql, /FILTER \(WHERE c\.estado = 'INASISTENCIA'\)/);
   assert.deepEqual(resultado[0].porEstado.atendidas, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-  assert.deepEqual(resultado[0].porEstado.noAsistio, [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
-  assert.deepEqual(resultado[0].totalesPorEstado, { atendidas: 1, canceladas: 1, noAsistio: 1, pendientes: 0 });
-  assert.deepEqual(resultado[1].totalesPorEstado, { atendidas: 0, canceladas: 0, noAsistio: 0, pendientes: 3 });
+  assert.deepEqual(resultado[0].porEstado.inasistencias, [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(resultado[0].totalesPorEstado, { atendidas: 1, canceladas: 1, inasistencias: 1, pendientes: 0 });
+  assert.deepEqual(resultado[1].totalesPorEstado, { atendidas: 0, canceladas: 0, inasistencias: 0, pendientes: 3 });
   assert.deepEqual(resultado.map(base), [
     {
       profesionalId: 3,

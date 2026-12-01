@@ -4,7 +4,7 @@ export const ETIQUETAS_ESTADO = Object.freeze({
   CONFIRMADA: "Confirmada",
   ATENDIDA: "Atendida",
   CANCELADA: "Cancelada",
-  NO_ASISTIO: "No asistió" // CR-03
+  INASISTENCIA: "Inasistencia" // CR-03
 });
 
 export const etiquetaEstado = estado => ETIQUETAS_ESTADO[estado] || estado;

@@ -269,23 +269,23 @@ test("obtenerReporteAnual valida el año y delega al repositorio", async () => {
   assert.equal(llamadas.length, 1);
 });
 
-test("CR-03: marcarNoAsistio publica el evento y devuelve la cita", async () => {
+test("CR-03: marcarInasistencia publica el evento y devuelve la cita", async () => {
   const eventos = [];
   const service = new CitaService({
-    citaRepository: { marcarNoAsistio: async (id, profesionalId) => ({ id, profesional_id: profesionalId, estado: "NO_ASISTIO" }) },
+    citaRepository: { marcarInasistencia: async (id, profesionalId) => ({ id, profesional_id: profesionalId, estado: "INASISTENCIA" }) },
     disponibilidadService: {}, eventBus: { emit: (...e) => eventos.push(e) }
   });
-  const cita = await service.marcarNoAsistio(5, 7, "kc-medico1");
-  assert.equal(cita.estado, "NO_ASISTIO");
-  assert.deepEqual(eventos, [["cita.no_asistio", { id: 5, profesional_id: 7, estado: "NO_ASISTIO", actor: "kc-medico1" }]]);
+  const cita = await service.marcarInasistencia(5, 7, "kc-medico1");
+  assert.equal(cita.estado, "INASISTENCIA");
+  assert.deepEqual(eventos, [["cita.inasistencia", { id: 5, profesional_id: 7, estado: "INASISTENCIA", actor: "kc-medico1" }]]);
 });
 
-test("CR-03: marcarNoAsistio explica por qué no se puede marcar", async () => {
+test("CR-03: marcarInasistencia explica por qué no se puede marcar", async () => {
   const conCita = cita => new CitaService({
-    citaRepository: { marcarNoAsistio: async () => null, buscarPorId: async () => cita },
+    citaRepository: { marcarInasistencia: async () => null, buscarPorId: async () => cita },
     disponibilidadService: {}, eventBus: null
   });
-  await assert.rejects(() => conCita(null).marcarNoAsistio(5, 7, "m"), { statusCode: 404 });
-  await assert.rejects(() => conCita({ profesional_id: 7, estado: "ATENDIDA", fecha: "2020-01-01" }).marcarNoAsistio(5, 7, "m"), { statusCode: 409 });
-  await assert.rejects(() => conCita({ profesional_id: 7, estado: "PROGRAMADA", fecha: "2999-01-01" }).marcarNoAsistio(5, 7, "m"), /del día o de días pasados/);
+  await assert.rejects(() => conCita(null).marcarInasistencia(5, 7, "m"), { statusCode: 404 });
+  await assert.rejects(() => conCita({ profesional_id: 7, estado: "ATENDIDA", fecha: "2020-01-01" }).marcarInasistencia(5, 7, "m"), { statusCode: 409 });
+  await assert.rejects(() => conCita({ profesional_id: 7, estado: "PROGRAMADA", fecha: "2999-01-01" }).marcarInasistencia(5, 7, "m"), /del día o de días pasados/);
 });

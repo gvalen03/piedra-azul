@@ -26,7 +26,7 @@
 .reporte-tabla th[scope="row"], .reporte-tabla thead th:first-child { text-align: left; white-space: nowrap; }
 /* CR-03: colores por estado de la cita */
 .estado-serie-0 { fill: #326943; background: #326943; } /* Atendidas */
-.estado-serie-1 { fill: #6b5fa8; background: #6b5fa8; } /* No asistió */
+.estado-serie-1 { fill: #6b5fa8; background: #6b5fa8; } /* Inasistencias */
 .estado-serie-2 { fill: #b5524a; background: #b5524a; } /* Canceladas */
 .estado-serie-3 { fill: #b9c4bf; background: #b9c4bf; } /* Pendientes */
 .reporte-controles label + select { margin-right: 8px; }
