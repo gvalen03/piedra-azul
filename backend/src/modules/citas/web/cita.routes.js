@@ -5,21 +5,21 @@ import {
   consultarCitasSchema,
   exportarCitasSchema,
   agendarCitaSchema,
-  citaIdSchema,
+  confirmarCitaSchema,
   cancelarCitaPacienteSchema
 } from "../schemas/cita.schema.js";
 
 export async function citaRoutes(fastify) {
   const staff = [fastify.authenticate, authorize("AGENDADOR", "ADMINISTRADOR")];
-  fastify.patch("/:id/cancelar", { preHandler: staff, schema: citaIdSchema }, (req, reply) => fastify.citaController.cancelar(req, reply));
+  fastify.patch("/:id/cancelar", { preHandler: staff, schema: cancelarCitaPacienteSchema }, (req, reply) => fastify.citaController.cancelar(req, reply));
   fastify.patch("/:id/reprogramar", { preHandler: staff, schema: {
-    params: citaIdSchema.params,
+    params: confirmarCitaSchema.params,
     body: { type: "object", additionalProperties: false, required: ["fecha", "horaInicio"], properties: {
       fecha: { type: "string", format: "date" }, horaInicio: { type: "string", pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
     } }
   } }, (req, reply) => fastify.citaController.reprogramar(req, reply));
   fastify.get("/:id/franjas", { preHandler: staff, schema: {
-    params: citaIdSchema.params,
+    params: confirmarCitaSchema.params,
     querystring: { type: "object", required: ["fecha"], properties: { fecha: { type: "string", format: "date" } } }
   } }, (req, reply) => fastify.citaController.franjasReprogramacion(req, reply));
 
@@ -42,6 +42,14 @@ export async function citaRoutes(fastify) {
   });
   fastify.patch("/mis-citas/:id/cancelar", { preHandler: permisosPaciente, schema: cancelarCitaPacienteSchema },
     (request, reply) => fastify.citaController.cancelarPorPaciente(request, reply));
+  for (const [accion, estado] of [["confirmar", "CONFIRMADA"]]) {
+    fastify.patch(`/mis-citas/:id/${accion}`, { preHandler: permisosPaciente, schema: confirmarCitaSchema }, async (request, reply) => {
+      const cita = await fastify.citaRepository.cambiarEstadoPaciente(request.params.id, request.pacienteId, estado);
+      if (!cita) return reply.code(409).send({ error: "La cita no está disponible para esta acción. Actualiza tus citas." });
+      return cita;
+    });
+  }
+
   fastify.get("/mi-agenda", {
     schema: {
       querystring: {
@@ -59,16 +67,22 @@ export async function citaRoutes(fastify) {
     return { citas };
   });
 
+  // CR-03: el médico marca «No asistió» en una cita de su agenda.
   fastify.patch("/mi-agenda/:id/inasistencia", {
-    schema: citaIdSchema,
-    preHandler: [fastify.authenticate, authorize("MEDICO_TERAPISTA"), async (request, reply) => {
-      const profesionalId = Number(request.user.profesionalId);
-      if (!Number.isSafeInteger(profesionalId) || profesionalId <= 0) {
-        return reply.code(403).send({ error: "Tu usuario no tiene un profesional asociado. Contacta al administrador." });
-      }
-      request.profesionalId = profesionalId;
-    }]
-  }, (request, reply) => fastify.citaController.marcarInasistencia(request, reply));
+    schema: confirmarCitaSchema,
+    preHandler: [fastify.authenticate, authorize("MEDICO_TERAPISTA")]
+  }, async (request, reply) => {
+    const profesionalId = Number(request.user.profesionalId);
+    if (!Number.isSafeInteger(profesionalId) || profesionalId <= 0) {
+      return reply.code(403).send({ error: "Tu usuario no tiene un profesional asociado. Contacta al administrador." });
+    }
+    try {
+      return await fastify.citaService.marcarInasistencia(request.params.id, profesionalId, request.user.sub);
+    } catch (error) {
+      if (!error.statusCode) throw error;
+      return reply.code(error.statusCode).send({ error: error.message });
+    }
+  });
 
   fastify.get("/exportar", {
     schema: exportarCitasSchema,
@@ -123,5 +137,13 @@ export async function citaRoutes(fastify) {
         reply
       );
     }
+  );
+    fastify.patch(
+    "/:id/confirmar",
+    {
+      schema: confirmarCitaSchema,
+      preHandler: [fastify.authenticate, authorize("AGENDADOR", "ADMINISTRADOR")]
+    },
+    fastify.citaController.confirmar
   );
 }

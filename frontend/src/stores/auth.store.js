@@ -1,13 +1,9 @@
 import { createSignal } from "solid-js";
 import { cerrarSesionKeycloak, isKeycloakAuthEnabled, renovarTokenKeycloak } from "../services/keycloak.service.js";
+import { crearControlInactividad, CLAVE_ULTIMA_ACTIVIDAD } from "./inactividad.js";
 
 const [user, setUser] = createSignal(null);
 const [token, setToken] = createSignal(null);
-const INACTIVIDAD_MS = 15 * 60 * 1000;
-const eventosActividad = ["pointerdown", "keydown", "scroll", "touchstart"];
-const claveUltimaActividad = "piedra-azul.ultima-actividad";
-let temporizadorInactividad;
-let controlInactividadActivo = false;
 let renovandoToken = false;
 
 const limpiarDatosLocales = () => {
@@ -15,17 +11,11 @@ const limpiarDatosLocales = () => {
   setToken(null);
   localStorage.removeItem("token");
   localStorage.removeItem("usuario");
-  sessionStorage.removeItem(claveUltimaActividad);
+  sessionStorage.removeItem(CLAVE_ULTIMA_ACTIVIDAD);
 };
 
-const detenerControlInactividad = () => {
-  clearTimeout(temporizadorInactividad);
-  temporizadorInactividad = undefined;
-
-  if (!controlInactividadActivo) return;
-  eventosActividad.forEach(evento => window.removeEventListener(evento, registrarActividad));
-  controlInactividadActivo = false;
-};
+let controlInactividad;
+const detenerControlInactividad = () => controlInactividad.detener();
 
 const cerrarSesionGlobal = () => {
   detenerControlInactividad();
@@ -33,44 +23,17 @@ const cerrarSesionGlobal = () => {
   if (isKeycloakAuthEnabled()) cerrarSesionKeycloak();
 };
 
-const programarCierrePorInactividad = restante => {
-  clearTimeout(temporizadorInactividad);
-  temporizadorInactividad = window.setTimeout(cerrarSesionGlobal, restante);
-};
+controlInactividad = crearControlInactividad({
+  estaAutenticado: () => Boolean(token()),
+  alExpirar: cerrarSesionGlobal,
+  alRegistrarActividad: () => void renovarSesionActivaSiHaceFalta(),
+  almacenamiento: sessionStorage,
+  objetivo: window,
+  programar: (callback, demora) => window.setTimeout(callback, demora),
+  cancelar: temporizador => window.clearTimeout(temporizador)
+});
 
-const registrarActividad = () => {
-  if (!token()) return;
-
-  const ultimaActividad = Number(sessionStorage.getItem(claveUltimaActividad));
-  if (ultimaActividad && Date.now() - ultimaActividad >= INACTIVIDAD_MS) {
-    cerrarSesionGlobal();
-    return;
-  }
-
-  sessionStorage.setItem(claveUltimaActividad, String(Date.now()));
-  programarCierrePorInactividad(INACTIVIDAD_MS);
-  void renovarSesionActivaSiHaceFalta();
-};
-
-const iniciarControlInactividad = () => {
-  if (!token()) return;
-
-  if (!controlInactividadActivo) {
-    eventosActividad.forEach(evento => window.addEventListener(evento, registrarActividad, { passive: true }));
-    controlInactividadActivo = true;
-  }
-
-  const ultimaActividad = Number(sessionStorage.getItem(claveUltimaActividad));
-  const restante = ultimaActividad ? INACTIVIDAD_MS - (Date.now() - ultimaActividad) : INACTIVIDAD_MS;
-
-  if (restante <= 0) {
-    cerrarSesionGlobal();
-    return;
-  }
-
-  if (ultimaActividad) programarCierrePorInactividad(restante);
-  else registrarActividad();
-};
+const iniciarControlInactividad = () => controlInactividad.iniciar();
 
 export const actualizarToken = tokenNuevo => {
   if (!tokenNuevo) return;

@@ -1,4 +1,7 @@
+import Logo from "../../components/comunes/Logo.jsx";
 import "../../styles/modules/citas.css";
+import { ETIQUETAS_ESTADO, etiquetaEstado } from "../../services/estados-cita.js";
+import Paginacion from "../../components/common/Paginacion.jsx";
 
 import { A, useNavigate } from "@solidjs/router";
 import { createMemo, createSignal, onCleanup, onMount, For, Show } from "solid-js";
@@ -15,15 +18,12 @@ import ReprogramarCita
 
 import ReporteCitas
   from "../../components/reportes/ReporteCitas.jsx";
-import Paginacion from "../../components/common/Paginacion.jsx";
 
-const TAMANO_PAGINA_BUSQUEDA = 5;
-const hoyColombia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
-const fechaMinima = () => {
-  const fecha = new Date(`${hoyColombia()}T12:00:00`);
-  fecha.setDate(fecha.getDate() + 1);
-  return fecha.toISOString().slice(0, 10);
-};
+// HE-06 HU-04: lista de motivos por defecto; la vigente llega de /configuracion/cancelacion.
+const MOTIVOS_POR_DEFECTO = [
+  { valor: "VIAJE", etiqueta: "Viaje" }, { valor: "SALUD", etiqueta: "Salud" },
+  { valor: "TRABAJO", etiqueta: "Trabajo" }, { valor: "OTRO", etiqueta: "Otro" }
+];
 
 function CitasPage() {
   const auth = useAuth();
@@ -35,11 +35,11 @@ function CitasPage() {
   const [paciente, setPaciente] =
     createSignal(null);
 
-  const [pacientes, setPacientes] =
+  const [pacientesEncontrados, setPacientesEncontrados] =
     createSignal([]);
 
-  const [paginaPacientes, setPaginaPacientes] = createSignal(1);
-  const [paginaProfesionales, setPaginaProfesionales] = createSignal(1);
+  const [buscandoPacientes, setBuscandoPacientes] =
+    createSignal(false);
 
   const [historialPaciente, setHistorialPaciente] =
     createSignal([]);
@@ -74,9 +74,6 @@ function CitasPage() {
   const [horariosConsultados, setHorariosConsultados] =
     createSignal(false);
 
-  const [consultandoDisponibilidad, setConsultandoDisponibilidad] =
-    createSignal(false);
-
   const [mensaje, setMensaje] =
     createSignal("");
 
@@ -107,13 +104,34 @@ function CitasPage() {
   const [reprogramarId, setReprogramarId] =
     createSignal(null);
 
+  // HE-06 HU-02: filtro por estado del historial del paciente.
+  const [filtroEstadoPaciente, setFiltroEstadoPaciente] =
+    createSignal("");
+
+  // HE-06 HU-01: agenda consultada y horarios libres cuando no hay citas.
+  const [agendaConsultada, setAgendaConsultada] =
+    createSignal(false);
+  const [franjasAgenda, setFranjasAgenda] =
+    createSignal([]);
+
+  // HE-06 HU-04: motivo y plazo de cancelación del agendador.
+  const [motivoCancelacion, setMotivoCancelacion] =
+    createSignal("");
+  const [detalleCancelacion, setDetalleCancelacion] =
+    createSignal("");
+  const [cancelacionTocada, setCancelacionTocada] =
+    createSignal(false);
+  const [politica, setPolitica] =
+    createSignal({ plazoMinimoHoras: 48, motivos: MOTIVOS_POR_DEFECTO });
+
+  let temporizadorBusquedaPaciente;
   let temporizadorConsultaCitas;
-  let temporizadorConsultaDisponibilidad;
   let solicitudCitas = 0;
-  let solicitudDisponibilidad = 0;
 
   const profesionalesEncontrados = createMemo(() => {
     const termino = busquedaProfesional().trim().toLocaleLowerCase();
+
+    if (!termino) return [];
 
     return medicos()
       .filter((profesional) =>
@@ -123,43 +141,51 @@ function CitasPage() {
       );
   });
 
-  const totalPaginasProfesionales = createMemo(() =>
-    Math.max(1, Math.ceil(profesionalesEncontrados().length / TAMANO_PAGINA_BUSQUEDA))
-  );
-
-  const profesionalesPaginados = createMemo(() => {
-    const pagina = Math.min(paginaProfesionales(), totalPaginasProfesionales());
-    const inicio = (pagina - 1) * TAMANO_PAGINA_BUSQUEDA;
-    return profesionalesEncontrados().slice(inicio, inicio + TAMANO_PAGINA_BUSQUEDA);
-  });
-
-  const pacientesEncontrados = createMemo(() => {
-    const termino = documentoPaciente().trim().toLocaleLowerCase();
-
-    return pacientes().filter((registro) =>
-      `${registro.nombre} ${registro.apellido} ${registro.numero_documento} ${registro.email || ""}`
-        .toLocaleLowerCase()
-        .includes(termino)
-    );
-  });
-
-  const totalPaginasPacientes = createMemo(() =>
-    Math.max(1, Math.ceil(pacientesEncontrados().length / TAMANO_PAGINA_BUSQUEDA))
-  );
-
-  const pacientesPaginados = createMemo(() => {
-    const pagina = Math.min(paginaPacientes(), totalPaginasPacientes());
-    const inicio = (pagina - 1) * TAMANO_PAGINA_BUSQUEDA;
-    return pacientesEncontrados().slice(inicio, inicio + TAMANO_PAGINA_BUSQUEDA);
-  });
+  // Paginación de los resultados de búsqueda (de dev): 5 por página.
+  const TAMANO_PAGINA_BUSQUEDA = 5;
+  const [paginaPacientes, setPaginaPacientes] = createSignal(1);
+  const [paginaProfesionales, setPaginaProfesionales] = createSignal(1);
+  const paginar = (lista, pagina) => {
+    const total = Math.max(1, Math.ceil(lista.length / TAMANO_PAGINA_BUSQUEDA));
+    const actual = Math.min(pagina, total);
+    return { total, actual, items: lista.slice((actual - 1) * TAMANO_PAGINA_BUSQUEDA, actual * TAMANO_PAGINA_BUSQUEDA) };
+  };
+  const profesionalesPaginados = createMemo(() => paginar(profesionalesEncontrados(), paginaProfesionales()));
 
   // =========================
   // Utilidades
   // =========================
 
+  const horasPara = (cita) =>
+    (new Date(`${cita.fecha.slice(0, 10)}T${cita.hora_inicio.slice(0, 8)}-05:00`).getTime() - Date.now()) / 3_600_000;
+  const cumplePlazo = (cita) => horasPara(cita) >= politica().plazoMinimoHoras;
+  const textoHoras = (h) => `${h} ${h === 1 ? "hora" : "horas"}`;
+  const cancelacionValida = () =>
+    !!motivoCancelacion() &&
+    (motivoCancelacion() !== "OTRO" || !!detalleCancelacion().trim());
+  const limpiarCancelacion = () => {
+    setCancelarId(null);
+    setMotivoCancelacion("");
+    setDetalleCancelacion("");
+    setCancelacionTocada(false);
+  };
+
+  const historialFiltrado = createMemo(() =>
+    historialPaciente().filter((cita) => !filtroEstadoPaciente() || cita.estado === filtroEstadoPaciente())
+  );
+
+  // HE-06 HU-02 (escenario 7): validación del campo de búsqueda.
+  const avisoBusquedaPaciente = createMemo(() => {
+    const valor = documentoPaciente().trim();
+    if (!valor || paciente()) return "";
+    if (valor.length < 2) return "Escribe al menos 2 caracteres del documento o del nombre.";
+    if (!/^[\p{L}\p{N}\s@._'-]+$/u.test(valor)) return "El criterio tiene caracteres no válidos. Usa solo letras, números, espacios o el correo.";
+    return "";
+  });
+
   const pendiente = (cita) => {
     return (
-      cita.estado === "PROGRAMADA" &&
+      ["PROGRAMADA", "CONFIRMADA"].includes(cita.estado) &&
       new Date(
         `${cita.fecha.slice(0, 10)}T${cita.hora_inicio.slice(0, 8)}-05:00`
       ) > new Date()
@@ -198,19 +224,14 @@ function CitasPage() {
     );
   };
 
-  const cargarPacientes = async () => {
-    setPacientes(await apiJson("/pacientes"));
-  };
-
   onMount(() => {
-    ejecutar(async () => {
-      await Promise.all([cargarMedicos(), cargarPacientes()]);
-    });
+    ejecutar(cargarMedicos);
+    apiJson("/configuracion/cancelacion").then(setPolitica).catch(() => {});
   });
 
   onCleanup(() => {
+    clearTimeout(temporizadorBusquedaPaciente);
     clearTimeout(temporizadorConsultaCitas);
-    clearTimeout(temporizadorConsultaDisponibilidad);
   });
 
   // =========================
@@ -222,10 +243,6 @@ function CitasPage() {
       throw new Error(
         "Selecciona un profesional y una fecha."
       );
-    }
-
-    if (fecha() < fechaMinima()) {
-      throw new Error("Selecciona una fecha futura.");
     }
   };
 
@@ -241,15 +258,26 @@ function CitasPage() {
     setConsultandoCitas(true);
     setCitas([]);
     setCantidadCitas(0);
+    setAgendaConsultada(false);
+    setFranjasAgenda([]);
 
     try {
       const data = await apiJson(
         `/citas?profesionalId=${profesionalId()}&fecha=${fecha()}`
       );
 
+      let libres = [];
+      if (!data.citas.length) {
+        libres = await apiJson(
+          `/disponibilidad/franjas?profesionalId=${profesionalId()}&fecha=${fecha()}`
+        ).catch(() => []);
+      }
+
       if (solicitud === solicitudCitas) {
         setCitas(data.citas);
         setCantidadCitas(data.cantidad);
+        setFranjasAgenda(libres);
+        setAgendaConsultada(true);
       }
     } finally {
       if (solicitud === solicitudCitas) {
@@ -266,13 +294,13 @@ function CitasPage() {
 
   const limpiarSeleccion = () => {
     solicitudCitas += 1;
-    solicitudDisponibilidad += 1;
     setConsultandoCitas(false);
-    setConsultandoDisponibilidad(false);
     limpiarFranjas();
     setCitas([]);
     setCantidadCitas(0);
-    setCancelarId(null);
+    setAgendaConsultada(false);
+    setFranjasAgenda([]);
+    limpiarCancelacion();
     setReprogramarId(null);
   };
 
@@ -289,51 +317,49 @@ function CitasPage() {
     }, 250);
   };
 
-  const cargarFranjas = async () => {
-    validarSeleccion();
-
-    const solicitud = ++solicitudDisponibilidad;
-    setConsultandoDisponibilidad(true);
-    limpiarFranjas();
-
-    try {
-      const data = await apiJson(
-        `/disponibilidad/franjas?profesionalId=${profesionalId()}&fecha=${fecha()}`
-      );
-
-      if (solicitud === solicitudDisponibilidad) {
-        setFranjas(data);
-        setHorariosConsultados(true);
-      }
-    } finally {
-      if (solicitud === solicitudDisponibilidad) {
-        setConsultandoDisponibilidad(false);
-      }
-    }
-  };
-
-  const programarConsultaFranjas = () => {
-    clearTimeout(temporizadorConsultaDisponibilidad);
-
-    if (!profesionalId() || !fecha() || fecha() < fechaMinima()) return;
-
-    temporizadorConsultaDisponibilidad = setTimeout(() => {
-      cargarFranjas().catch((error) => {
-        setEsError(true);
-        setMensaje(error.message || "No se pudieron consultar los horarios disponibles.");
-      });
-    }, 250);
-  };
-
   // =========================
   // Paciente
   // =========================
 
-  const buscarPacientes = () => {
+  const buscarPacientes = (valor) => {
+    clearTimeout(temporizadorBusquedaPaciente);
     setPaciente(null);
     setHistorialPaciente([]);
     setErrorHistorialPaciente("");
-    setPaginaPacientes(1);
+    setFiltroEstadoPaciente("");
+
+    const busqueda = valor.trim();
+
+    if (busqueda.length < 2 || !/^[\p{L}\p{N}\s@._'-]+$/u.test(busqueda)) {
+      setPacientesEncontrados([]);
+      setBuscandoPacientes(false);
+      return;
+    }
+
+    temporizadorBusquedaPaciente = setTimeout(async () => {
+      setBuscandoPacientes(true);
+
+      try {
+        const data = await apiJson(
+          `/pacientes?busqueda=${encodeURIComponent(busqueda)}`
+        );
+
+        if (documentoPaciente().trim() === busqueda) {
+          setPacientesEncontrados(data);
+          setPaginaPacientes(1);
+        }
+      } catch (error) {
+        if (documentoPaciente().trim() === busqueda) {
+          setPacientesEncontrados([]);
+          setMensaje(error.message);
+          setEsError(true);
+        }
+      } finally {
+        if (documentoPaciente().trim() === busqueda) {
+          setBuscandoPacientes(false);
+        }
+      }
+    }, 250);
   };
 
   const seleccionarPaciente = (seleccionado) => {
@@ -345,6 +371,7 @@ function CitasPage() {
 
     setPaciente(seleccionado);
     setDocumentoPaciente(seleccionado.numero_documento);
+    setPacientesEncontrados([]);
     setMensaje("");
     setEsError(false);
 
@@ -380,12 +407,24 @@ function CitasPage() {
     );
     limpiarSeleccion();
     programarConsultaCitas();
-    programarConsultaFranjas();
   };
 
   // =========================
   // Disponibilidad
   // =========================
+
+  const consultarFranjas = () =>
+    ejecutar(async () => {
+      limpiarFranjas();
+      validarSeleccion();
+
+      const data = await apiJson(
+        `/disponibilidad/franjas?profesionalId=${profesionalId()}&fecha=${fecha()}`
+      );
+
+      setFranjas(data);
+      setHorariosConsultados(true);
+    });
 
   const consultarCitas = () =>
     ejecutar(cargarCitas);
@@ -404,10 +443,18 @@ function CitasPage() {
   // Actualizar agenda
   // =========================
 
+  // Tras reprogramar, la agenda muestra la nueva fecha para que la cita siga a la vista
+  // y el aviso de confirmación se desplaza a la pantalla.
+  const refrescarTrasReprogramar = async (texto, nuevaFecha) => {
+    if (nuevaFecha) setFecha(nuevaFecha);
+    await refrescarTrasCambio(texto);
+    requestAnimationFrame(() => document.querySelector(".citas-notice")?.scrollIntoView({ behavior: "smooth", block: "center" }));
+  };
+
   const refrescarTrasCambio = async (texto) => {
     limpiarFranjas();
 
-    setCancelarId(null);
+    limpiarCancelacion();
     setReprogramarId(null);
 
     setMensaje(texto);
@@ -425,17 +472,51 @@ function CitasPage() {
   };
 
   // =========================
-  // Cancelar cita
+  // Confirmar cita
   // =========================
 
-  const cancelarCita = (id) =>
+  const confirmarCita = (id) =>
     ejecutar(async () => {
       await apiJson(
-        `/citas/${id}/cancelar`,
+        `/citas/${id}/confirmar`,
         {
           method: "PATCH"
         }
       );
+
+      await refrescarTrasCambio(
+        "Cita confirmada correctamente."
+      );
+    });
+
+  // =========================
+  // Cancelar cita
+  // =========================
+
+  const cancelarCita = (cita) =>
+    ejecutar(async () => {
+      if (!cancelacionValida()) {
+        setCancelacionTocada(true);
+        return;
+      }
+
+      if (!cumplePlazo(cita)) {
+        throw new Error(`La cita se debe cancelar con mínimo ${textoHoras(politica().plazoMinimoHoras)} de anticipación.`);
+      }
+
+      await apiJson(
+        `/citas/${cita.id}/cancelar`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            motivo: motivoCancelacion(),
+            ...(detalleCancelacion().trim() && { detalle: detalleCancelacion().trim() })
+          })
+        }
+      );
+
+      limpiarCancelacion();
 
       await refrescarTrasCambio(
         "Cita cancelada. El horario vuelve a estar disponible."
@@ -523,11 +604,7 @@ function CitasPage() {
           class="citas-brand"
           href="/citas"
         >
-          <span aria-hidden="true">
-            ✚
-          </span>
-
-          PiedraAzul
+          <Logo />
         </A>
 
         <div class="citas-header-actions">
@@ -579,7 +656,7 @@ function CitasPage() {
 
         <Show when={esError()}><button class="btn citas-btn-outline" disabled={ocupado()} onClick={() => ejecutar(async () => { await cargarMedicos(); if (profesionalId() && fecha()) await cargarCitas(); })}>Actualizar datos</button></Show>
         <Show when={ocupado()}><p role="status">Procesando…</p></Show>
-        <Show when={vista() === "pacientes"}><RegistroPaciente onBusy={setOcupado} onCancel={() => setVista("citas")} onRegistered={p => { setPaciente(p); setDocumentoPaciente(p.numero_documento); setProfesionalId(""); setBusquedaProfesional(""); setFecha(""); limpiarSeleccion(); setVista("citas"); setEsError(false); setMensaje("Paciente registrado y seleccionado. Ahora elige un profesional y una fecha futura."); }} /></Show>
+        <Show when={vista() === "pacientes"}><RegistroPaciente documento={documentoPaciente()} onBusy={setOcupado} onCancel={() => setVista("citas")} onRegistered={p => { setPaciente(p); setDocumentoPaciente(p.numero_documento); setVista("citas"); setEsError(false); setMensaje("Paciente registrado y seleccionado. Ya puedes agendar su cita."); }} /></Show>
         <Show when={vista() === "reporte"}><ReporteCitas descripcion="Citas de todos los profesionales en cada mes del año elegido." /></Show>
         <Show when={vista() === "citas"}>
           <fieldset class="agendador-workspace" disabled={ocupado()}>
@@ -628,14 +705,26 @@ function CitasPage() {
                       onInput={(event) => {
                         const valor = event.target.value;
                         setDocumentoPaciente(valor);
-                        buscarPacientes();
+                        buscarPacientes(valor);
                       }}
                     />
                   </div>
 
-                  <Show when={pacientesPaginados().length > 0 && !paciente()}>
+                  <Show when={avisoBusquedaPaciente()}>
+                    <small class="citas-search-status citas-search-invalid" role="alert">
+                      {avisoBusquedaPaciente()}
+                    </small>
+                  </Show>
+
+                  <Show when={buscandoPacientes()}>
+                    <small class="citas-search-status" role="status">
+                      Buscando pacientes…
+                    </small>
+                  </Show>
+
+                  <Show when={pacientesEncontrados().length > 0}>
                     <ul class="citas-search-results" aria-label="Pacientes encontrados">
-                      <For each={pacientesPaginados()}>
+                      <For each={paginar(pacientesEncontrados(), paginaPacientes()).items}>
                         {(encontrado) => (
                           <li>
                             <button
@@ -650,16 +739,11 @@ function CitasPage() {
                         )}
                       </For>
                     </ul>
-                    <Paginacion
-                      etiqueta="Paginación de pacientes"
-                      pagina={Math.min(paginaPacientes(), totalPaginasPacientes())}
-                      totalPaginas={totalPaginasPacientes()}
-                      onCambiar={setPaginaPacientes}
-                    />
+                    <Paginacion etiqueta="Paginación de pacientes" pagina={paginar(pacientesEncontrados(), paginaPacientes()).actual} totalPaginas={paginar(pacientesEncontrados(), paginaPacientes()).total} onCambiar={setPaginaPacientes} />
                   </Show>
 
-                  <Show when={documentoPaciente().trim() && !pacientesEncontrados().length && !paciente()}>
-                    <small class="citas-search-status">No se encontraron pacientes.</small>
+                  <Show when={documentoPaciente().trim().length >= 2 && !avisoBusquedaPaciente() && !buscandoPacientes() && !pacientesEncontrados().length && !paciente()}>
+                    <small class="citas-search-status">No se encontró un paciente asociado al documento o nombre ingresado.</small>
                   </Show>
 
                   <button class="btn citas-btn-outline agendador-register" type="button" onClick={() => setVista("pacientes")}>Registrar un nuevo paciente</button>
@@ -678,6 +762,7 @@ function CitasPage() {
                           {paciente().nombre}{" "}
                           {paciente().apellido}
                         </strong>
+                        <small>Documento: {paciente().numero_documento}</small>
                       </div>
                     </div>
                   </Show>
@@ -702,12 +787,22 @@ function CitasPage() {
                       </Show>
 
                       <Show when={historialPaciente().length > 0}>
+                        <label class="citas-history-filter">
+                          Filtrar por estado
+                          <select value={filtroEstadoPaciente()} onChange={(e) => setFiltroEstadoPaciente(e.currentTarget.value)}>
+                            <option value="">Todos los estados</option>
+                            <For each={Object.entries(ETIQUETAS_ESTADO)}>{([valor, etiqueta]) => <option value={valor}>{etiqueta}</option>}</For>
+                          </select>
+                        </label>
+                        <Show when={!historialFiltrado().length}>
+                          <p>No hay citas con el estado seleccionado.</p>
+                        </Show>
                         <ul>
-                          <For each={historialPaciente()}>
+                          <For each={historialFiltrado()}>
                             {(cita) => (
                               <li>
-                                <strong>{cita.fecha?.slice(0, 10)} · {cita.hora_inicio?.slice(0, 5)}</strong>
-                                <span>{cita.medico_nombre} {cita.medico_apellido} · {cita.estado}</span>
+                                <strong>{cita.fecha?.slice(0, 10)} · {cita.hora_inicio?.slice(0, 5)} – {cita.hora_fin?.slice(0, 5)}</strong>
+                                <span>{cita.medico_nombre} {cita.medico_apellido} · {etiquetaEstado(cita.estado)}</span>
                               </li>
                             )}
                           </For>
@@ -738,15 +833,15 @@ function CitasPage() {
                         value={busquedaProfesional()}
                         onInput={(event) => {
                           setBusquedaProfesional(event.target.value);
-                          setProfesionalId("");
                           setPaginaProfesionales(1);
+                          setProfesionalId("");
                           limpiarSeleccion();
                         }}
                       />
 
-                      <Show when={profesionalesPaginados().length > 0 && !profesionalId()}>
+                      <Show when={profesionalesEncontrados().length > 0 && !profesionalId()}>
                         <ul class="citas-search-results" aria-label="Profesionales encontrados">
-                          <For each={profesionalesPaginados()}>
+                          <For each={profesionalesPaginados().items}>
                             {(profesional) => (
                               <li>
                                 <button
@@ -760,15 +855,10 @@ function CitasPage() {
                             )}
                           </For>
                         </ul>
-                        <Paginacion
-                          etiqueta="Paginación de profesionales"
-                          pagina={Math.min(paginaProfesionales(), totalPaginasProfesionales())}
-                          totalPaginas={totalPaginasProfesionales()}
-                          onCambiar={setPaginaProfesionales}
-                        />
+                        <Paginacion etiqueta="Paginación de profesionales" pagina={profesionalesPaginados().actual} totalPaginas={profesionalesPaginados().total} onCambiar={setPaginaProfesionales} />
                       </Show>
 
-                      <Show when={busquedaProfesional().trim() && !profesionalId() && !profesionalesEncontrados().length}>
+                      <Show when={busquedaProfesional().trim().length >= 2 && !profesionalId() && !profesionalesEncontrados().length}>
                         <small class="citas-search-status">No se encontraron profesionales activos.</small>
                       </Show>
                     </div>
@@ -783,24 +873,29 @@ function CitasPage() {
                         class="form-input"
                         type="date"
                         value={fecha()}
-                        min={fechaMinima()}
                         onInput={(event) => {
                           setFecha(
                             event.target.value
                           );
                           limpiarSeleccion();
                           programarConsultaCitas();
-                          programarConsultaFranjas();
                         }}
                       />
                     </div>
                   </div>
 
-                  <Show when={consultandoDisponibilidad()}>
-                    <p class="citas-search-status" role="status">Consultando horarios disponibles…</p>
-                  </Show>
+                  <button
+                    class="btn citas-btn-outline citas-availability"
+                    type="button"
+                    onClick={consultarFranjas}
+                  >
+                    Consultar horarios disponibles
+                    <span aria-hidden="true">
+                      →
+                    </span>
+                  </button>
 
-                  <Show when={horariosConsultados() && !consultandoDisponibilidad() && franjas().length === 0}>
+                  <Show when={horariosConsultados() && franjas().length === 0}>
                     <p class="citas-notice" role="status">No hay horarios disponibles para este médico en la fecha seleccionada. Prueba con otra fecha o con otro médico.</p>
                   </Show>
                   <Show when={franjas().length > 0}>
@@ -971,7 +1066,21 @@ function CitasPage() {
 
                   <Show
                     when={citas().length > 0}
-                    fallback={
+                    fallback={agendaConsultada() ? (
+                      <div class="citas-empty">
+                        <span aria-hidden="true">▦</span>
+                        <h3>No existen citas programadas</h3>
+                        <Show
+                          when={franjasAgenda().length > 0}
+                          fallback={<p>El profesional no tiene horarios de atención disponibles para esta fecha.</p>}
+                        >
+                          <p>Horarios disponibles para esta fecha:</p>
+                          <ul class="citas-free-slots" aria-label="Horarios disponibles">
+                            <For each={franjasAgenda()}>{(f) => <li>{f.horaInicio} – {f.horaFin}</li>}</For>
+                          </ul>
+                        </Show>
+                      </div>
+                    ) : (
                       <div class="citas-empty">
                         <span aria-hidden="true">
                           ▦
@@ -987,7 +1096,7 @@ function CitasPage() {
                           verlas aquí.
                         </p>
                       </div>
-                    }
+                    )}
                   >
                     <ul class="citas-list">
                       <For each={citas()}>
@@ -1006,8 +1115,15 @@ function CitasPage() {
                                 )}
                               </strong>
 
-                              <span class="citas-badge">
-                                {cita.estado}
+                              <span
+                                class="citas-badge"
+                                classList={{
+                                  "is-confirmed":
+                                    cita.estado ===
+                                    "CONFIRMADA"
+                                }}
+                              >
+                                {etiquetaEstado(cita.estado)}
                               </span>
                             </div>
 
@@ -1017,9 +1133,60 @@ function CitasPage() {
                                 "Sin motivo registrado"}
                             </p>
 
-                            <Show when={pendiente(cita)}><div class="agendador-actions"><button class="btn citas-btn-outline" type="button" onClick={() => { setReprogramarId(cita.id); setCancelarId(null); }}>Reprogramar</button><button class="btn citas-btn-outline" type="button" onClick={() => { setCancelarId(cita.id); setReprogramarId(null); }}>Cancelar cita</button></div></Show>
-                            <Show when={cancelarId() === cita.id}><div class="agendador-reprogramar"><p>¿Cancelar la cita de {cita.paciente_nombre}? El horario quedará libre.</p><button class="btn citas-btn-outline" onClick={() => cancelarCita(cita.id)}>Sí, cancelar cita</button> <button class="btn citas-btn-outline" onClick={() => setCancelarId(null)}>Conservar cita</button></div></Show>
-                            <Show when={reprogramarId() === cita.id}><ReprogramarCita cita={cita} onBusy={setOcupado} onClose={() => setReprogramarId(null)} onSaved={refrescarTrasCambio} /></Show>
+                            <Show
+                              when={
+                                cita.estado === "PROGRAMADA" && pendiente(cita)
+                              }
+                            >
+                              <button
+                                type="button"
+                                class="btn citas-btn-outline"
+                                onClick={() =>
+                                  confirmarCita(
+                                    cita.id
+                                  )
+                                }
+                              >
+                                Confirmar cita
+                              </button>
+                            </Show>
+                            <Show when={pendiente(cita)}><div class="agendador-actions"><button class="btn citas-btn-outline" type="button" onClick={() => { setReprogramarId(cita.id); setCancelarId(null); }}>Reprogramar</button><button class="btn citas-btn-outline" type="button" onClick={() => { limpiarCancelacion(); setCancelarId(cita.id); setReprogramarId(null); }}>Cancelar cita</button></div></Show>
+                            <Show when={cancelarId() === cita.id}>
+                              <div class="agendador-reprogramar agendador-cancelar">
+                                <p>¿Cancelar la cita de {cita.paciente_nombre}? El horario quedará libre.</p>
+                                <p class="paciente-plazo">Plazo vigente: se puede cancelar hasta {textoHoras(politica().plazoMinimoHoras)} antes del inicio.</p>
+                                <Show when={!cumplePlazo(cita)}>
+                                  <p role="alert">No se puede cancelar: la cita se debe cancelar con mínimo {textoHoras(politica().plazoMinimoHoras)} de anticipación.</p>
+                                </Show>
+                                <label for={`agendador-motivo-${cita.id}`}>Motivo de la cancelación *</label>
+                                <select
+                                  id={`agendador-motivo-${cita.id}`}
+                                  classList={{ "campo-invalido": cancelacionTocada() && !motivoCancelacion() }}
+                                  value={motivoCancelacion()}
+                                  onChange={(e) => { setMotivoCancelacion(e.currentTarget.value); setCancelacionTocada(false); }}
+                                >
+                                  <option value="">Selecciona un motivo</option>
+                                  <For each={politica().motivos}>{(m) => <option value={m.valor}>{m.etiqueta}</option>}</For>
+                                </select>
+                                <Show when={motivoCancelacion() === "OTRO"}>
+                                  <label for={`agendador-detalle-${cita.id}`}>Escribe el motivo *</label>
+                                  <textarea
+                                    id={`agendador-detalle-${cita.id}`}
+                                    rows="2"
+                                    maxLength="1000"
+                                    classList={{ "campo-invalido": cancelacionTocada() && !detalleCancelacion().trim() }}
+                                    value={detalleCancelacion()}
+                                    onInput={(e) => setDetalleCancelacion(e.currentTarget.value)}
+                                  />
+                                </Show>
+                                <Show when={cancelacionTocada() && !cancelacionValida()}>
+                                  <p role="alert">{motivoCancelacion() ? "Si eliges «Otro», escribe el motivo de la cancelación." : "Selecciona el motivo de la cancelación."}</p>
+                                </Show>
+                                <button class="btn citas-btn-outline" disabled={ocupado() || !cumplePlazo(cita)} onClick={() => cancelarCita(cita)}>Sí, cancelar cita</button>{" "}
+                                <button class="btn citas-btn-outline" onClick={limpiarCancelacion}>Conservar cita</button>
+                              </div>
+                            </Show>
+                            <Show when={reprogramarId() === cita.id}><ReprogramarCita cita={cita} onBusy={setOcupado} onClose={() => setReprogramarId(null)} onSaved={refrescarTrasReprogramar} /></Show>
                           </li>
                         )}
                       </For>

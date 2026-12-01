@@ -194,6 +194,38 @@ createSignal(false);
     setConsultandoCitas(false);
   }
 };
+  const confirmarCita = async (citaId) => {
+  setMensaje("");
+
+  try {
+    const response = await fetch(
+      `http://localhost:3000/api/citas/${citaId}/confirmar`,
+      {
+        method: "PATCH"
+      }
+    );
+
+    const data = await response
+      .json()
+      .catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(
+        data.error ||
+        "No se pudo confirmar la cita"
+      );
+    }
+
+    await consultarCitas();
+
+    setMensaje(
+      "Cita confirmada correctamente."
+    );
+
+  } catch (error) {
+    setMensaje(error.message);
+  }
+};
   const agendarCita = async () => {
     setMensaje("");
 
@@ -479,6 +511,20 @@ createSignal(false);
             {cita.motivo || "Sin motivo"}
           </p>
 
+          <Show
+            when={
+              cita.estado === "PROGRAMADA"
+            }
+          >
+            <button
+              type="button"
+              onClick={() =>
+                confirmarCita(cita.id)
+              }
+            >
+              Confirmar cita
+            </button>
+          </Show>
         </li>
       )}
     </For>
