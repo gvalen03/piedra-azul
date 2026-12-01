@@ -69,7 +69,7 @@ test("solo agendador y administrador pueden cancelar, reprogramar y consultar fr
   for (const rol of [undefined,"PACIENTE","MEDICO_TERAPISTA","AGENDADOR","ADMINISTRADOR"]) {
     const headers = rol ? { authorization:rol } : {};
     for (const req of [
-      { method:"PATCH", url:"/7/cancelar" },
+      { method:"PATCH", url:"/7/cancelar", payload:{ motivo:"SALUD" } },
       { method:"PATCH", url:"/7/reprogramar", payload:{ fecha:manana(), horaInicio:"09:00" } },
       { method:"GET", url:`/7/franjas?fecha=${manana()}` }
     ]) assert.equal((await app.inject({ ...req, headers })).statusCode, !rol ? 401 : ["AGENDADOR","ADMINISTRADOR"].includes(rol) ? 200 : 403);

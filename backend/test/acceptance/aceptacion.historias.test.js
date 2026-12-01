@@ -86,7 +86,7 @@ describe("CR-01 Regla de cancelación configurable", opts, () => {
   });
 
   it("CA-04 Dado el motivo «Otro», cuando no escribo el motivo, entonces se rechaza; cuando lo escribo, se guarda", async () => {
-    const id = await crearCita(1, fechaMas(6), "15:00");
+    const id = await crearCita(1, fechaMas(9), "13:00");
     const sinTexto = await api("PATCH", `/api/citas/mis-citas/${id}/cancelar`, { como: "paciente", body: { motivo: "OTRO" } });
     assert.equal(sinTexto.status, 400);
     const conTexto = await api("PATCH", `/api/citas/mis-citas/${id}/cancelar`, { como: "paciente", body: { motivo: "OTRO", detalle: "Calamidad doméstica" } });
@@ -195,6 +195,9 @@ describe("HU-07 Reporte gráfico de citas por mes y profesional (RF-07)", opts, 
 });
 
 describe("HU-01 / HU-04 Agenda diaria y exportación CSV (RF-01, RF-04)", opts, () => {
+  before(() => { pool = db(); });
+  after(() => pool.end());
+
   it("CA-01 Dado un médico y una fecha, cuando el agendador consulta, entonces ve el listado y la cantidad de citas", async () => {
     const fecha = proximoDia(3, 3);
     const r = await api("GET", `/api/citas?profesionalId=1&fecha=${fecha}`, { como: "agendador" });
@@ -202,13 +205,51 @@ describe("HU-01 / HU-04 Agenda diaria y exportación CSV (RF-01, RF-04)", opts, 
     assert.ok(Array.isArray(r.datos.citas ?? r.datos));
   });
 
-  it("CA-02 Dado una agenda, cuando el médico exporta, entonces descarga un CSV con nombre de archivo", async () => {
-    const r = await api("GET", `/api/citas/exportar?fecha=${proximoDia(3, 3)}`, { como: "medico" });
+  it("CA-02 Dado una agenda con citas, cuando el médico exporta, entonces descarga un CSV con nombre de archivo y las columnas pedidas (HE-09 HU-06)", async () => {
+    const fecha = fechaMas(21);
+    await crearCita(1, fecha, "07:00");
+    const r = await api("GET", `/api/citas/exportar?fecha=${fecha}`, { como: "medico" });
     assert.equal(r.status, 200);
-    assert.match(r.headers.get("content-disposition"), /\.csv"/);
+    assert.match(r.headers.get("content-disposition"), new RegExp(`${fecha}\\.csv"`));
+    assert.match(r.datos, /Paciente,Tipo de documento,Documento,Servicio,Estado/);
+  });
+
+  it("CA-02b Dado una fecha sin citas, cuando el médico intenta exportar, entonces no se permite (404)", async () => {
+    const r = await api("GET", `/api/citas/exportar?fecha=${fechaMas(400)}`, { como: "medico" });
+    assert.equal(r.status, 404);
+    assert.match(r.datos.error, /No hay citas para exportar/);
   });
 
   it("CA-03 Dado un médico, cuando intenta exportar la agenda de otro profesional, entonces se deniega (403)", async () => {
     assert.equal((await api("GET", `/api/citas/exportar?fecha=${proximoDia(3, 3)}&profesionalId=99`, { como: "medico" })).status, 403);
+  });
+});
+
+describe("HE-06 HU-04 Cancelar una cita como agendador indicando el motivo", opts, () => {
+  before(() => { pool = db(); });
+  after(() => pool.end());
+
+  it("CA-02 Dado una cita a 48 h o más, cuando el agendador cancela sin motivo, entonces se rechaza (400)", async () => {
+    const id = await crearCita(1, fechaMas(9), "13:00");
+    assert.equal((await api("PATCH", `/api/citas/${id}/cancelar`, { como: "agendador", body: {} })).status, 400);
+    const { rows } = await pool.query("SELECT estado FROM citas WHERE id=$1", [id]);
+    assert.equal(rows[0].estado, "PROGRAMADA");
+  });
+
+  it("CA-03 Dado una cita a 48 h o más, cuando el agendador cancela con motivo, entonces queda CANCELADA con motivo y fecha", async () => {
+    const id = await crearCita(1, fechaMas(9), "13:30");
+    const r = await api("PATCH", `/api/citas/${id}/cancelar`, { como: "agendador", body: { motivo: "TRABAJO" } });
+    assert.equal(r.status, 200);
+    assert.equal(r.datos.estado, "CANCELADA");
+    assert.equal(r.datos.motivo_cancelacion, "TRABAJO");
+    assert.ok(r.datos.cancelada_at);
+    assert.equal((await api("PATCH", `/api/citas/${id}/cancelar`, { como: "agendador", body: { motivo: "TRABAJO" } })).status, 409);
+  });
+
+  it("CA-05 Dado una cita a menos de 48 h, cuando el agendador intenta cancelarla, entonces se rechaza informando el plazo (409)", async () => {
+    const id = await crearCita(1, fechaMas(1), "21:30");
+    const r = await api("PATCH", `/api/citas/${id}/cancelar`, { como: "agendador", body: { motivo: "SALUD" } });
+    assert.equal(r.status, 409);
+    assert.match(r.datos.error, /48 horas/);
   });
 });
