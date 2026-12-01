@@ -1,6 +1,7 @@
 import Logo from "../../components/comunes/Logo.jsx";
 import "../../styles/modules/citas.css";
 import { ETIQUETAS_ESTADO, etiquetaEstado } from "../../services/estados-cita.js";
+import Paginacion from "../../components/common/Paginacion.jsx";
 
 import { A, useNavigate } from "@solidjs/router";
 import { createMemo, createSignal, onCleanup, onMount, For, Show } from "solid-js";
@@ -137,9 +138,19 @@ function CitasPage() {
         `${profesional.nombre} ${profesional.apellido}`
           .toLocaleLowerCase()
           .includes(termino)
-      )
-      .slice(0, 10);
+      );
   });
+
+  // Paginación de los resultados de búsqueda (de dev): 5 por página.
+  const TAMANO_PAGINA_BUSQUEDA = 5;
+  const [paginaPacientes, setPaginaPacientes] = createSignal(1);
+  const [paginaProfesionales, setPaginaProfesionales] = createSignal(1);
+  const paginar = (lista, pagina) => {
+    const total = Math.max(1, Math.ceil(lista.length / TAMANO_PAGINA_BUSQUEDA));
+    const actual = Math.min(pagina, total);
+    return { total, actual, items: lista.slice((actual - 1) * TAMANO_PAGINA_BUSQUEDA, actual * TAMANO_PAGINA_BUSQUEDA) };
+  };
+  const profesionalesPaginados = createMemo(() => paginar(profesionalesEncontrados(), paginaProfesionales()));
 
   // =========================
   // Utilidades
@@ -335,6 +346,7 @@ function CitasPage() {
 
         if (documentoPaciente().trim() === busqueda) {
           setPacientesEncontrados(data);
+          setPaginaPacientes(1);
         }
       } catch (error) {
         if (documentoPaciente().trim() === busqueda) {
@@ -712,7 +724,7 @@ function CitasPage() {
 
                   <Show when={pacientesEncontrados().length > 0}>
                     <ul class="citas-search-results" aria-label="Pacientes encontrados">
-                      <For each={pacientesEncontrados()}>
+                      <For each={paginar(pacientesEncontrados(), paginaPacientes()).items}>
                         {(encontrado) => (
                           <li>
                             <button
@@ -727,6 +739,7 @@ function CitasPage() {
                         )}
                       </For>
                     </ul>
+                    <Paginacion etiqueta="Paginación de pacientes" pagina={paginar(pacientesEncontrados(), paginaPacientes()).actual} totalPaginas={paginar(pacientesEncontrados(), paginaPacientes()).total} onCambiar={setPaginaPacientes} />
                   </Show>
 
                   <Show when={documentoPaciente().trim().length >= 2 && !avisoBusquedaPaciente() && !buscandoPacientes() && !pacientesEncontrados().length && !paciente()}>
@@ -820,6 +833,7 @@ function CitasPage() {
                         value={busquedaProfesional()}
                         onInput={(event) => {
                           setBusquedaProfesional(event.target.value);
+                          setPaginaProfesionales(1);
                           setProfesionalId("");
                           limpiarSeleccion();
                         }}
@@ -827,7 +841,7 @@ function CitasPage() {
 
                       <Show when={profesionalesEncontrados().length > 0 && !profesionalId()}>
                         <ul class="citas-search-results" aria-label="Profesionales encontrados">
-                          <For each={profesionalesEncontrados()}>
+                          <For each={profesionalesPaginados().items}>
                             {(profesional) => (
                               <li>
                                 <button
@@ -841,6 +855,7 @@ function CitasPage() {
                             )}
                           </For>
                         </ul>
+                        <Paginacion etiqueta="Paginación de profesionales" pagina={profesionalesPaginados().actual} totalPaginas={profesionalesPaginados().total} onCambiar={setPaginaProfesionales} />
                       </Show>
 
                       <Show when={busquedaProfesional().trim().length >= 2 && !profesionalId() && !profesionalesEncontrados().length}>

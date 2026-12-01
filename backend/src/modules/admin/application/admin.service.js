@@ -27,6 +27,15 @@ export class AdminService {
     await this.keycloakClient.actualizarUsuario(cuenta.keycloak_subject, datos);
     return this.repository.actualizarCuentaKeycloakPropia(id, datos, actor);
   }
+  async guardarCuentaKeycloak(id, body, actor) {
+    if (!this.keycloakClient) throw Object.assign(new Error("La gestión de Keycloak no está configurada"), { statusCode: 503 });
+    const datos = Object.fromEntries(Object.entries(body).map(([key, value]) => [key, typeof value === "string" ? value.trim() : value]));
+    const cuenta = await this.repository.cuentaKeycloakEditable(id);
+    if (datos.rol !== cuenta.rol) throw Object.assign(new Error("No puedes cambiar el rol de una cuenta desde esta edición"), { statusCode: 403 });
+    if (datos.password && (Buffer.byteLength(datos.password, "utf8") < 8 || Buffer.byteLength(datos.password, "utf8") > 72)) throw Object.assign(new Error("La contraseña debe tener entre 8 y 72 bytes"), { statusCode: 400 });
+    await this.keycloakClient.actualizarUsuario(cuenta.keycloak_subject, datos);
+    return this.repository.actualizarCuentaKeycloak(id, datos, actor);
+  }
   async cambiarEstadoPerfil(tipo, id, activo, actor) {
     return this.repository.cambiarEstadoPerfil(tipo, id, activo, actor);
   }
