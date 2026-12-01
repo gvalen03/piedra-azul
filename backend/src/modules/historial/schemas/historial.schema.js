@@ -9,7 +9,8 @@ export const registrarControlSchema = {
       observaciones: { type: "string", minLength: 1, maxLength: 10000, pattern: "\\S" },
       diagnostico: { type: ["string", "null"], maxLength: 10000 },
       tratamiento: { type: ["string", "null"], maxLength: 10000 },
-      recomendaciones: { type: ["string", "null"], maxLength: 10000 }
+      recomendaciones: { type: ["string", "null"], maxLength: 10000 },
+      antecedentes: { type: ["string", "null"], maxLength: 10000 }
     }
   }
 };

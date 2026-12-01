@@ -4,6 +4,15 @@ import { DisponibilidadRepository }
 import { DisponibilidadService }
   from "../../disponibilidad/application/disponibilidad.service.js";
 
+// HE-06 HU-03: la base de datos impide citas superpuestas; aquí se convierte en un aviso claro.
+export function traducirCruceDeHorario(error) {
+  if (error?.code !== "23P01") return error;
+  const mensaje = error.constraint === "ex_cita_paciente_solapamiento"
+    ? "Conflicto de horarios: el paciente ya tiene otra cita en ese horario. Elige otro horario."
+    : "El horario seleccionado ya no está disponible. Consulta de nuevo los horarios.";
+  return Object.assign(new Error(mensaje), { statusCode: 409 });
+}
+
 export class CitaRepository {
   constructor(db) {
     this.db = db;
@@ -21,10 +30,13 @@ export class CitaRepository {
         c.fecha::text AS fecha,
         pe.nombre AS paciente_nombre,
         pe.apellido AS paciente_apellido,
-        pe.numero_documento AS paciente_documento
+        pe.numero_documento AS paciente_documento,
+        pe.tipo_documento AS paciente_tipo_documento,
+        pr.tipo_profesional AS profesional_tipo
       FROM citas c
       JOIN pacientes p ON p.id = c.paciente_id
       JOIN personas pe ON pe.id = p.persona_id
+      JOIN profesionales pr ON pr.id = c.profesional_id
       WHERE c.profesional_id = $1
         AND c.fecha = $2
       ORDER BY c.hora_inicio ASC
@@ -149,7 +161,7 @@ export class CitaRepository {
 
     } catch (error) {
       await client.query("ROLLBACK");
-      throw error;
+      throw traducirCruceDeHorario(error);
 
     } finally {
       client.release();
@@ -353,6 +365,45 @@ export class CitaRepository {
       [id, pacienteId, motivo, justificacion, plazoHoras]
     );
     return result.rows[0] ?? null;
+  }
+
+  // HE-06 HU-04: el agendador cancela con motivo y respetando el plazo vigente.
+  // Plazo, estado y cambio van en el mismo UPDATE; la auditoría en la misma transacción.
+  async cancelarPorAgendador(id, { motivo, justificacion, plazoHoras }, actor) {
+    const client = await this.db.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await client.query(
+        `
+        UPDATE citas
+        SET estado = 'CANCELADA',
+            motivo_cancelacion = $2,
+            justificacion_cancelacion = $3,
+            cancelada_at = CURRENT_TIMESTAMP,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = $1
+          AND estado IN ('PROGRAMADA', 'CONFIRMADA')
+          AND (fecha + hora_inicio) >= (
+            (CURRENT_TIMESTAMP AT TIME ZONE 'America/Bogota')
+            + make_interval(hours => $4::integer)
+          )
+        RETURNING *
+        `,
+        [id, motivo, justificacion, plazoHoras]
+      );
+      if (!result.rows.length) {
+        await client.query("ROLLBACK");
+        return null;
+      }
+      await this.auditar(client, id, actor, "CITA_CANCELADA", JSON.stringify({ motivo, justificacion }));
+      await client.query("COMMIT");
+      return result.rows[0];
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   // CR-03: marcar «No asistió». La regla va en el WHERE para que sea atómica

@@ -13,3 +13,12 @@
 .atencion-medica textarea { width:100%; display:block; margin-top:8px; padding:12px; border:1px solid #dce2e0; border-radius:8px; font:inherit; font-size:14px; resize:vertical; }
 .historial-note { font-size:12px; line-height:1.7; color:var(--color-text-secondary); margin-top:20px; }
 .atencion-medica textarea:focus-visible,.historial-entry summary:focus-visible { outline:3px solid var(--color-secondary); outline-offset:3px; }
+/* HE-08: antecedentes, filtro por año y detalle con botón */
+.historial-antecedentes { border:1px solid #64EBD0; background:#f1fcfa; border-radius:10px; padding:12px 16px; margin-bottom:14px; }
+.historial-antecedentes h4 { margin:0 0 6px; font-size:14px; color:#074D8D; }
+.historial-antecedentes p { margin:0; font-size:13px; line-height:1.6; white-space:pre-wrap; }
+.historial-filtros { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:6px 0 10px; font-size:13px; font-weight:600; }
+.historial-filtros select { padding:6px 10px; border-radius:8px; border:1px solid #dce2e0; font:inherit; }
+.historial-entry-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:14px 16px; font-size:13px; }
+.historial-entry-head strong { color:var(--color-primary); }
+.historial-entry-head span { color:var(--color-text-secondary); flex:1; }

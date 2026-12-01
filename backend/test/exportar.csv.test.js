@@ -7,13 +7,15 @@ import { CitaService } from "../src/modules/citas/application/cita.service.js";
 import { crearCitaController } from "../src/modules/citas/web/cita.controller.js";
 import { citaRoutes } from "../src/modules/citas/web/cita.routes.js";
 
-const ENCABEZADO = "Fecha,Hora inicio,Hora fin,Documento,Paciente,Estado,Motivo";
+const ENCABEZADO = "Fecha,Hora inicio,Hora fin,Paciente,Tipo de documento,Documento,Servicio,Estado,Motivo";
 const citas = [
   {
     fecha: "2026-11-15",
     hora_inicio: "08:00:00",
     hora_fin: "08:30:00",
     paciente_documento: "1001",
+    paciente_tipo_documento: "TI",
+    profesional_tipo: "MEDICO",
     paciente_nombre: "Ana",
     paciente_apellido: "Pérez",
     estado: "PROGRAMADA",
@@ -53,15 +55,27 @@ test("exporta la agenda de un profesional sin citas canceladas", async () => {
   assert.equal(resultado.cantidad, 1);
   assert.equal(
     resultado.contenido,
-    `${BOM_UTF8}${ENCABEZADO}\r\n2026-11-15,08:00,08:30,1001,Ana Pérez,PROGRAMADA,Control\r\n`
+    `${BOM_UTF8}${ENCABEZADO}\r\n2026-11-15,08:00,08:30,Ana Pérez,TI,1001,Consulta médica,Programada,Control\r\n`
   );
 });
 
-test("devuelve un CSV válido con encabezados cuando la agenda está vacía", async () => {
-  const resultado = await crearServicio({ agenda: [] }).exportarCsv(3, "2026-11-15");
+test("HE-09 HU-06: no exporta cuando no hay citas en la fecha", async () => {
+  await assert.rejects(
+    crearServicio({ agenda: [] }).exportarCsv(3, "2026-11-15"),
+    { statusCode: 404, message: /No hay citas para exportar/ }
+  );
+  await assert.rejects(
+    crearServicio({ agenda: [citas[1]] }).exportarCsv(3, "2026-11-15"),
+    { statusCode: 404 }
+  );
+});
 
-  assert.equal(resultado.cantidad, 0);
-  assert.equal(resultado.contenido, `${BOM_UTF8}${ENCABEZADO}\r\n`);
+test("HE-09 HU-06: ordena las filas por hora de inicio", async () => {
+  const tarde = { ...citas[0], hora_inicio: "10:00:00", hora_fin: "10:30:00", paciente_nombre: "Zoe" };
+  const { contenido } = await crearServicio({ agenda: [tarde, citas[0]] }).exportarCsv(3, "2026-11-15");
+  const filas = contenido.trim().split("\r\n").slice(1);
+  assert.match(filas[0], /^2026-11-15,08:00/);
+  assert.match(filas[1], /^2026-11-15,10:00,10:30,Zoe/);
 });
 
 test("valida profesional y fecha antes de exportar", async () => {
