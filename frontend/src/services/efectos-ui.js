@@ -2,11 +2,50 @@
 // - Sombra en la barra superior al desplazarse.
 // - Onda al hacer clic en los botones.
 // - Botón flotante para volver arriba.
+// - Cualquier aviso nuevo (éxito o error) se desplaza a la vista si quedó fuera de pantalla.
 // Respeta la preferencia del sistema de reducir el movimiento.
 
 const reducirMovimiento = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const BARRAS = ".medico-topbar, .citas-header, .login-topbar";
 const BOTONES = ".btn, .medico-outline, .citas-btn-outline, .pa-arriba";
+// Avisos generales del programa (no incluye las validaciones junto a cada campo).
+export const AVISOS = [
+  ".citas-notice", ".medico-error", ".admin-success", ".paciente-success",
+  ".disponibilidad-success", ".reporte-error", ".login-error", ".notice", ".error[role=alert]"
+].join(", ");
+
+const fueraDeVista = elemento => {
+  const caja = elemento.getBoundingClientRect();
+  const alto = window.innerHeight || document.documentElement.clientHeight;
+  const barra = document.querySelector(BARRAS)?.getBoundingClientRect().height ?? 0;
+  return caja.top < barra || caja.bottom > alto;
+};
+
+function vigilarAvisos() {
+  const pendientes = new Set();
+  let programado = false;
+  const mostrar = () => {
+    programado = false;
+    const aviso = [...pendientes].find(el => el.isConnected);
+    pendientes.clear();
+    if (aviso && fueraDeVista(aviso)) {
+      aviso.scrollIntoView({ behavior: reducirMovimiento() ? "auto" : "smooth", block: "center" });
+    }
+  };
+  const registrar = elemento => {
+    if (!(elemento instanceof Element)) return;
+    const aviso = elemento.matches(AVISOS) ? elemento : elemento.closest(AVISOS) || elemento.querySelector?.(AVISOS);
+    if (!aviso) return;
+    pendientes.add(aviso);
+    if (!programado) { programado = true; requestAnimationFrame(() => requestAnimationFrame(mostrar)); }
+  };
+  new MutationObserver(cambios => {
+    for (const cambio of cambios) {
+      if (cambio.type === "characterData") registrar(cambio.target.parentElement);
+      else cambio.addedNodes.forEach(nodo => registrar(nodo.nodeType === 3 ? nodo.parentElement : nodo));
+    }
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+}
 
 // La página de inicio de sesión desplaza su propio contenedor; el resto, la ventana.
 const contenedorDesplazable = () => document.querySelector(".login-page") || window;
@@ -31,6 +70,7 @@ export function iniciarEfectosUi() {
   window.__efectosPiedraAzul = true;
 
   const botonArriba = crearBotonArriba();
+  vigilarAvisos();
   let pendiente = false;
   const actualizar = () => {
     pendiente = false;
