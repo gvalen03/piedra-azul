@@ -448,3 +448,60 @@ button:disabled { cursor: not-allowed; }
 .citas-list li .citas-btn-outline { min-height: 38px; padding: 8px 14px; font-size: 13px; }
 .citas-list li .agendador-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .citas-list li > p:first-of-type strong + br { display: none; }
+
+/* ---------- Avisos del programa: mismo estilo para éxito y error ---------- */
+:is(.citas-notice, .medico-error, .admin-success, .paciente-success, .disponibilidad-success,
+    .reporte-error, .login-error, .notice, .error[role="alert"]) {
+  display: flex !important;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 14px 18px !important;
+  border-radius: 14px !important;
+  font-size: 14px !important;
+  line-height: 1.5;
+  box-shadow: 0 6px 18px rgba(6, 47, 94, 0.06);
+  scroll-margin-top: 110px;
+  animation: pa-aviso 0.4s var(--pa-curva) both;
+}
+:is(.citas-notice, .medico-error, .admin-success, .paciente-success, .disponibilidad-success,
+    .reporte-error, .login-error, .notice, .error[role="alert"])::before {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-weight: 700;
+  font-size: 14px;
+  color: #fff;
+}
+/* Éxito / información */
+:is(.citas-notice:not(.is-error), .admin-success, .paciente-success, .disponibilidad-success, .notice) {
+  background: #e9f9fb !important;
+  border: 1px solid #bfeaf1 !important;
+  border-left: 4px solid var(--pa-turquesa) !important;
+  color: var(--pa-marino) !important;
+}
+:is(.citas-notice:not(.is-error), .admin-success, .paciente-success, .disponibilidad-success, .notice)::before {
+  content: "✓";
+  background: linear-gradient(135deg, var(--pa-turquesa-claro), var(--pa-azul));
+}
+/* Error */
+:is(.citas-notice.is-error, .medico-error, .reporte-error, .login-error, .error[role="alert"]) {
+  background: #fff3f4 !important;
+  border: 1px solid #f3c9cd !important;
+  border-left: 4px solid #c72939 !important;
+  color: #8a1f2b !important;
+}
+:is(.citas-notice.is-error, .medico-error, .reporte-error, .login-error, .error[role="alert"])::before {
+  content: "!";
+  background: #c72939;
+}
+/* El botón de reintentar va al final del aviso */
+:is(.medico-error, .error[role="alert"]) > button { margin-left: auto; flex-shrink: 0; }
+@keyframes pa-aviso {
+  0% { opacity: 0; transform: translateY(-8px) scale(0.98); }
+  60% { opacity: 1; transform: translateY(0) scale(1.01); }
+  100% { opacity: 1; transform: none; }
+}
