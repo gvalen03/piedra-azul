@@ -1,3 +1,4 @@
+import Logo from "../../components/comunes/Logo.jsx";
 import { createSignal, onMount, Show } from "solid-js";
 
 import { login } from "../../services/auth.service.js";
@@ -91,18 +92,14 @@ function LoginPage() {
       <header class="login-topbar">
         <div class="login-topbar-inner">
           <A class="login-brand" href="/" aria-label="PiedraAzul, inicio">
-            <span class="login-brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-                <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" />
-              </svg>
-            </span>
-            PiedraAzul
+            <Logo />
           </A>
           <span class="login-topbar-label">Agenda médica</span>
         </div>
       </header>
       <main class="login-content">
         <div class="login-intro">
+          <Logo completo class="login-logo-grande" />
           <span class="login-eyebrow">ATENCIÓN Y BIENESTAR</span>
           <h1>Bienvenido a PiedraAzul</h1>
           <p>Organiza cada encuentro, cuida cada detalle.</p>
