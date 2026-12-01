@@ -1,0 +1,11 @@
+{
+  "all": false,
+  "include": ["src/**/*.js"],
+  "exclude": ["src/**/*.test.js", "src/server.js", "src/shared/db/migrations/**"],
+  "reporter": ["text-summary", "html"],
+  "report-dir": "coverage",
+  "check-coverage": true,
+  "lines": 80,
+  "functions": 75,
+  "branches": 75
+}
