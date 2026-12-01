@@ -8,9 +8,15 @@ export async function historialRoutes(app) {
   };
   const profesional = [app.authenticate, authorize("MEDICO_TERAPISTA"), identidad("profesionalId")];
   app.get("/mio", { preHandler: [app.authenticate, authorize("PACIENTE"), identidad("pacienteId")] },
-    async request => ({ controles: await app.historialRepository.listarControlesPorPaciente(request.identidad) }));
+    async request => ({
+      antecedentes: await app.historialRepository.obtenerAntecedentes?.(request.identidad) ?? null,
+      controles: await app.historialRepository.listarControlesPorPaciente(request.identidad)
+    }));
   app.get("/citas/:citaId", { preHandler: profesional, schema: { params: citaParams } },
-    async request => ({ controles: await app.historialService.obtenerPorCita(request.params.citaId, request.identidad) }));
+    async request => ({
+      antecedentes: await app.historialService.obtenerAntecedentesPorCita?.(request.params.citaId, request.identidad) ?? null,
+      controles: await app.historialService.obtenerPorCita(request.params.citaId, request.identidad)
+    }));
   app.post("/citas/:citaId", { preHandler: profesional, schema: registrarControlSchema }, async (request, reply) => {
     const control = await app.historialService.registrarControl(request.params.citaId, request.identidad, request.body);
     return reply.code(201).send(control);

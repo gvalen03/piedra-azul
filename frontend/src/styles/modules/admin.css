@@ -46,3 +46,11 @@
 .admin-availability-empty h3 { margin:14px 0 6px; }
 .admin-availability-empty p { max-width:380px; margin:0; color:var(--color-text-secondary); font-size:13px; }
 @media(max-width:850px) { .admin-grid-editor { grid-template-columns:1fr; } .admin-editor { grid-row:1; } }
+/* CR-01: política de cancelación */
+.admin-politica form { max-width:360px; }
+.admin-politica label { display:block; font-size:13px; font-weight:600; }
+.admin-politica input { width:100%; margin-top:6px; }
+.admin-politica p[role="alert"] { color:#9d3732; font-size:13px; }
+.admin-politica-resumen { margin-top:24px; display:grid; grid-template-columns:max-content 1fr; gap:8px 16px; font-size:14px; }
+.admin-politica-resumen dt { color:var(--color-text-secondary); }
+.admin-politica-resumen dd { margin:0; }

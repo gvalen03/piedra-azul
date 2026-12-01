@@ -30,4 +30,8 @@
 }
 .paciente-confirm .paciente-actions {
   margin-top: 28px;
-}
+}/* CR-01: motivo de cancelación de una lista y plazo vigente */
+.paciente-confirm label { display:block; margin-top:14px; font-size:13px; font-weight:600; }
+.paciente-confirm select, .paciente-confirm textarea { width:100%; margin-top:6px; }
+.paciente-confirm p[role="alert"] { margin:12px 0; line-height:1.5; color:#9d3732; }
+.paciente-plazo { font-size:13px; color:var(--color-text-secondary); }
