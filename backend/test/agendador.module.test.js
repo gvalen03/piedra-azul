@@ -78,6 +78,21 @@ test("solo agendador y administrador pueden cancelar, reprogramar y consultar fr
   assert.equal((await app.inject({ method:"PATCH", url:"/7/reprogramar", headers:{authorization:"AGENDADOR"}, payload:{fecha:manana(),horaInicio:"25:00"} })).statusCode,400);
   assert.equal(llamadas,6);
 });
+
+// Agregada tras el error sembrado n.º 5 (informe de pruebas): la ruta debe rechazar la
+// cancelación sin motivo antes de llegar al servicio, no solo confiar en el servicio.
+test("HE-06 HU-04: la ruta del agendador rechaza la cancelación sin motivo con 400 sin llamar al servicio", async t => {
+  const app = Fastify(); t.after(() => app.close());
+  let llamadas = 0;
+  app.decorate("authenticate", async req => { req.user = { rol:"AGENDADOR", sub:"prueba" }; });
+  const h = async () => { llamadas++; return {}; };
+  app.decorate("citaController", { cancelar:h, cancelarPorPaciente:h, reprogramar:h, franjasReprogramacion:h, confirmar:h, consultarPorProfesionalYFecha:h, agendar:h });
+  await app.register(citaRoutes);
+  for (const payload of [{}, { motivo:"" }, { motivo:"VACACIONES_LARGAS_QUE_NO_EXISTEN".repeat(5) }]) {
+    assert.equal((await app.inject({ method:"PATCH", url:"/7/cancelar", headers:{authorization:"AGENDADOR"}, payload })).statusCode, 400, JSON.stringify(payload));
+  }
+  assert.equal(llamadas, 0);
+});
 test("registro de paciente se revierte si falla auditoría", async () => {
   const llamadas = [];
   const client = { query: async sql => {
