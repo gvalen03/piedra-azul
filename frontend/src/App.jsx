@@ -11,6 +11,9 @@ import AdminPage from "./pages/admin/AdminPage.jsx";
 
 import ProtectedRoute from "./components/auth/ProtectedRoute.jsx";
 
+// Tema visual: al final para que tenga prioridad sobre los estilos de los módulos.
+import "./styles/tema-piedra-azul.css";
+
 function App() {
   const auth = useAuth();
 
