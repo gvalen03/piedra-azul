@@ -110,9 +110,16 @@ test("integración PostgreSQL: cancelación de citas por paciente y agendador", 
     assert.equal(inexistente.statusCode, 409);
     const sinPermiso = await app.inject({ method: "PATCH", url: "/citas/mis-citas/6/cancelar", headers: { authorization: "agendador" }, payload: { justificacion: "No aplica" } });
     assert.equal(sinPermiso.statusCode, 403);
-    const staff = await app.inject({ method: "PATCH", url: "/citas/6/cancelar", headers: { authorization: "agendador" } });
+    const staffSinMotivo = await app.inject({ method: "PATCH", url: "/citas/6/cancelar", headers: { authorization: "agendador" }, payload: {} });
+    assert.equal(staffSinMotivo.statusCode, 400);
+    const staffFueraDePlazo = await app.inject({ method: "PATCH", url: "/citas/3/cancelar", headers: { authorization: "agendador" }, payload: { motivo: "TRABAJO" } });
+    assert.equal(staffFueraDePlazo.statusCode, 409);
+    const staff = await app.inject({ method: "PATCH", url: "/citas/6/cancelar", headers: { authorization: "agendador" }, payload: { motivo: "SALUD" } });
     assert.equal(staff.statusCode, 200, staff.body);
-    assert.equal((await pool.query("SELECT estado FROM citas WHERE id=6")).rows[0].estado, "CANCELADA");
+    const cancelada = (await pool.query("SELECT estado, motivo_cancelacion, cancelada_at FROM citas WHERE id=6")).rows[0];
+    assert.equal(cancelada.estado, "CANCELADA");
+    assert.equal(cancelada.motivo_cancelacion, "SALUD");
+    assert.ok(cancelada.cancelada_at);
   } finally {
     if (app) await app.close();
     if (pool) await pool.end();

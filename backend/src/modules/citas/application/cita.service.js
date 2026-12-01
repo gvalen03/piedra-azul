@@ -8,15 +8,24 @@ import {
   normalizarSolicitudCancelacion
 } from "../domain/politica-cancelacion.js";
 
+// HE-09 HU-06: columnas pedidas por la historia de usuario (más el motivo de consulta).
 const ENCABEZADOS_CSV = [
   "Fecha",
   "Hora inicio",
   "Hora fin",
-  "Documento",
   "Paciente",
+  "Tipo de documento",
+  "Documento",
+  "Servicio",
   "Estado",
   "Motivo"
 ];
+
+const SERVICIO_POR_TIPO = { MEDICO: "Consulta médica", TERAPISTA: "Terapia" };
+const ETIQUETA_ESTADO_CSV = {
+  PROGRAMADA: "Programada", CONFIRMADA: "Confirmada", ATENDIDA: "Atendida",
+  CANCELADA: "Cancelada", NO_ASISTIO: "No asistió"
+};
 
 const esFechaValida = (fecha) => {
   if (typeof fecha !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
@@ -104,15 +113,22 @@ export class CitaService {
     const citas = await this.citaRepository.listarAgendaProfesional(id, fecha);
     const filas = citas
       .filter((cita) => cita.estado !== EstadoCita.CANCELADA)
+      .sort((a, b) => String(a.hora_inicio).localeCompare(String(b.hora_inicio)))
       .map((cita) => [
         cita.fecha,
         String(cita.hora_inicio ?? "").slice(0, 5),
         String(cita.hora_fin ?? "").slice(0, 5),
-        cita.paciente_documento,
         `${cita.paciente_nombre ?? ""} ${cita.paciente_apellido ?? ""}`.trim(),
-        cita.estado,
+        cita.paciente_tipo_documento ?? "CC",
+        cita.paciente_documento,
+        SERVICIO_POR_TIPO[cita.profesional_tipo ?? profesional.tipo_profesional] ?? "Consulta",
+        ETIQUETA_ESTADO_CSV[cita.estado] ?? cita.estado,
         cita.motivo
       ]);
+
+    if (!filas.length) {
+      throw Object.assign(new Error("No hay citas para exportar en la fecha seleccionada"), { statusCode: 404 });
+    }
 
     return {
       nombreArchivo: `citas_profesional-${id}_${fecha}.csv`,
@@ -183,9 +199,13 @@ export class CitaService {
     return guardada;
   }
 
-  async cancelar(id, actor) {
-    const cita = await this.citaRepository.actualizarEstado(id, EstadoCita.CANCELADA, actor);
-    this.publicar("cita.cancelada", cita && { ...cita, actor });
+  // HE-06 HU-04: el agendador también indica el motivo y respeta el plazo de cancelación.
+  async cancelar(id, actor, solicitud) {
+    const { motivo, justificacion } = normalizarSolicitudCancelacion(solicitud);
+    const plazoHoras = await this.plazoCancelacionHoras();
+    const cita = await this.citaRepository.cancelarPorAgendador(id, { motivo, justificacion, plazoHoras }, actor);
+    if (!cita) throw await this.motivoRechazoCancelacion(id, null, plazoHoras);
+    this.publicar("cita.cancelada", { ...cita, actor });
     return cita;
   }
 
@@ -215,7 +235,8 @@ export class CitaService {
   async motivoRechazoCancelacion(id, pacienteId, plazoHoras) {
     const fallo = (mensaje, statusCode) => Object.assign(new Error(mensaje), { statusCode, plazoMinimoHoras: plazoHoras });
     const actual = this.citaRepository.buscarPorId ? await this.citaRepository.buscarPorId(id) : null;
-    if (actual && Number(actual.paciente_id) !== Number(pacienteId)) return fallo("No puedes cancelar esta cita porque no aparece entre tus citas", 409);
+    if (!actual && pacienteId === null) return fallo("Cita no encontrada", 404);
+    if (actual && pacienteId !== null && Number(actual.paciente_id) !== Number(pacienteId)) return fallo("No puedes cancelar esta cita porque no aparece entre tus citas", 409);
     if (actual && !["PROGRAMADA", "CONFIRMADA"].includes(actual.estado)) {
       return fallo("Esta cita ya no se puede cancelar porque no está programada ni confirmada", 409);
     }

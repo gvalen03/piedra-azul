@@ -1,6 +1,16 @@
 export function crearCitaController({ citaService }) {
   return {
-    cancelar: async (request, reply) => reply.send(await citaService.cancelar(request.params.id, request.user.sub)),
+    cancelar: async (request, reply) => {
+      try {
+        return reply.send(await citaService.cancelar(request.params.id, request.user.sub, request.body));
+      } catch (error) {
+        if (!error.statusCode) throw error;
+        return reply.code(error.statusCode).send({
+          error: error.message,
+          ...(error.plazoMinimoHoras !== undefined && { plazoMinimoHoras: error.plazoMinimoHoras })
+        });
+      }
+    },
     cancelarPorPaciente: async (request, reply) => {
       try {
         return reply.send(await citaService.cancelarPorPaciente(request.params.id, request.pacienteId, request.body));
@@ -71,6 +81,10 @@ export function crearCitaController({ citaService }) {
         const mensaje =
           error.message ||
           "Error al agendar la cita";
+
+        if (error.statusCode === 409) {
+          return reply.code(409).send({ error: mensaje });
+        }
 
         if (
           mensaje.includes(
