@@ -17,6 +17,34 @@ Cada integrante debe tener instalado:
 - Docker Desktop
 - WSL
 
+## Ejecutar todo con Docker Compose
+
+El archivo raíz `compose.yaml` levanta PostgreSQL, migraciones, Keycloak, Floci (emulación local de S3), la API y el frontend ya compilado. Es el entorno completo para desarrollo e integración; no se requieren instalaciones locales de Node.js ni PostgreSQL.
+
+```bash
+cp .env.compose.example .env.compose
+# Edita .env.compose y establece contraseñas locales seguras.
+docker compose --env-file .env.compose up --build
+```
+
+Servicios locales:
+
+- Frontend: `http://localhost:5173`
+- API: `http://localhost:3000/health/db`
+- Keycloak: `http://localhost:8081`
+- PostgreSQL: `localhost:5432`
+- Floci/S3 local: `http://localhost:4566`
+
+El contenedor `migrator` inicializa una base nueva con las migraciones del modelo actual. Las migraciones `010` y `011` son exclusivas de una base histórica y no se ejecutan en una instalación nueva. Para eliminar también los datos persistentes del entorno local: `docker compose down -v`.
+
+`KEYCLOAK_PROVISIONER_CLIENT_SECRET` debe configurarse únicamente en `.env.compose` (local) o como variable secreta de Render. Nunca se guarda en archivos versionados.
+
+### Despliegue con Render
+
+Render no ejecuta Docker Compose como una única aplicación. El `render.yaml` define los tres servicios Docker equivalentes: `piedra-azul-web`, `piedra-azul-api` y `piedra-azul-keycloak`. Render construye cada Dockerfile por separado y convierte las variables `VITE_*` públicas en argumentos de build del frontend. Configura los valores marcados con `sync: false` en el panel de Render. Floci se utiliza solo en Compose; en Render configura un bucket S3 compatible real y sus credenciales.
+
+Después de crear `piedra-azul-web`, verifica en Keycloak que su URL pública esté en **Valid redirect URIs** y **Web origins** del cliente `piedra-azul-api`. El realm importado se aplica únicamente la primera vez que se crea la base de Keycloak, por lo que una instancia existente se actualiza desde su consola.
+
 Verificar con:
 
 ```bash
