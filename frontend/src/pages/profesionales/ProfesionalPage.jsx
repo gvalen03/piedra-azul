@@ -16,6 +16,10 @@ const hoy = () => {
 const estados = ETIQUETAS_ESTADO;
 const nombre = (cita) => `${cita.paciente_nombre} ${cita.paciente_apellido}`;
 const hora = (valor) => valor?.slice(0, 5) || "—";
+const MOTIVOS_CANCELACION = { VIAJE: "Viaje", SALUD: "Salud", TRABAJO: "Trabajo", OTRO: "Otro" };
+// HE-09 HU-04: etiqueta del filtro tal como la pide la historia de usuario.
+const ETIQUETA_FILTRO = { PROGRAMADA: "Pendiente de confirmación" };
+const fechaHora = (valor) => valor ? new Intl.DateTimeFormat("es-CO", { dateStyle: "long", timeStyle: "short", timeZone: "America/Bogota" }).format(new Date(String(valor).replace(" ", "T"))) : "Sin registrar";
 
 function ProfessionalPage() {
   const [vista, setVista] = createSignal("agenda");
@@ -75,9 +79,14 @@ function ProfessionalPage() {
     date.setDate(date.getDate() + dias);
     cambiarFecha(`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`);
   };
+  const citasExportables = () => citas().filter(c => c.estado !== "CANCELADA").length;
   const exportarCsv = async () => {
     if (!fecha()) {
       setErrorCsv("Selecciona una fecha para exportar tu agenda.");
+      return;
+    }
+    if (!citasExportables()) {
+      setErrorCsv("No hay citas para exportar en la fecha seleccionada.");
       return;
     }
 
@@ -111,7 +120,7 @@ function ProfessionalPage() {
           <div><label for="agenda-fecha">Fecha de consulta</label><input disabled={guardandoAtencion()} id="agenda-fecha" type="date" value={fecha()} onInput={e => cambiarFecha(e.currentTarget.value)} /></div>
           <div class="medico-day-controls"><button disabled={guardandoAtencion()} class="medico-outline" aria-label="Día anterior" onClick={() => moverDia(-1)}>←</button><button disabled={guardandoAtencion()} class="medico-outline" onClick={() => cambiarFecha(hoy())}>Hoy</button><button disabled={guardandoAtencion()} class="medico-outline" aria-label="Día siguiente" onClick={() => moverDia(1)}>→</button></div>
           <button class="btn btn-primary medico-refresh" disabled={cargando() || guardandoAtencion()} onClick={consultar}>{cargando() ? "Consultando…" : "Actualizar agenda"}</button>
-          <button class="medico-outline" disabled={exportando() || cargando() || guardandoAtencion()} onClick={exportarCsv} title="Descarga tus citas activas de la fecha en formato CSV">{exportando() ? "Exportando…" : "Exportar CSV"}</button>
+          <button class="medico-outline" disabled={exportando() || cargando() || guardandoAtencion() || !citasExportables()} onClick={exportarCsv} title="Descarga tus citas activas de la fecha en formato CSV">{exportando() ? "Exportando…" : "Exportar CSV"}</button>
         </section>
         <Show when={errorCsv()}><div class="medico-error" role="alert">{errorCsv()}</div></Show>
         <div class="medico-stats">
@@ -121,10 +130,10 @@ function ProfessionalPage() {
         <div class="medico-grid">
           <section class="medico-card" aria-labelledby="agenda-title" aria-busy={cargando()}>
             <div class="medico-card-header"><span class="medico-icon" aria-hidden="true">☷</span><div><h2 id="agenda-title">Mis citas</h2><p>Consulta los pacientes y horarios de tu jornada.</p></div></div>
-            <div class="medico-filters"><div><label for="agenda-busqueda">Buscar paciente</label><input id="agenda-busqueda" type="search" placeholder="Nombre o documento" value={busqueda()} onInput={e => setBusqueda(e.currentTarget.value)} /></div><div><label for="agenda-estado">Estado</label><select id="agenda-estado" value={estado()} onChange={e => setEstado(e.currentTarget.value)}><option value="">Todos los estados</option><For each={Object.entries(estados)}>{([value, label]) => <option value={value}>{label}</option>}</For></select></div></div>
+            <div class="medico-filters"><div><label for="agenda-busqueda">Buscar paciente</label><input id="agenda-busqueda" type="search" placeholder="Nombre o documento" value={busqueda()} onInput={e => setBusqueda(e.currentTarget.value)} /></div><div><label for="agenda-estado">Estado</label><select id="agenda-estado" value={estado()} onChange={e => setEstado(e.currentTarget.value)}><option value="">Todos los estados</option><For each={Object.entries(estados)}>{([value, label]) => <option value={value}>{ETIQUETA_FILTRO[value] || label}</option>}</For></select></div></div>
             <Show when={!cargando()} fallback={<p class="medico-empty" role="status">Cargando tu agenda…</p>}>
               <Show when={!error()}>
-                <Show when={visibles().length} fallback={<div class="medico-empty"><span class="medico-icon" aria-hidden="true">▦</span><h3>{citas().length ? "Sin coincidencias" : "Tu agenda tiene espacio"}</h3><p>{citas().length ? "Prueba con otro nombre, documento o estado." : "No tienes citas registradas para esta fecha."}</p></div>}>
+                <Show when={visibles().length} fallback={<div class="medico-empty"><span class="medico-icon" aria-hidden="true">▦</span><h3>{citas().length ? "Sin coincidencias" : "Tu agenda tiene espacio"}</h3><p>{citas().length ? "No hay citas disponibles para consultar con ese filtro. Prueba con otro nombre, documento o estado." : "No tienes citas registradas para esta fecha."}</p></div>}>
                   <ul class="medico-appointments"><For each={visibles()}>{cita => <li><button disabled={guardandoAtencion()} class="medico-appointment" aria-pressed={seleccion()?.id === cita.id} onClick={() => { setSeleccion(cita); setConfirmarNoAsistio(false); }}><span class="medico-time">{hora(cita.hora_inicio)}<small>{hora(cita.hora_fin)}</small></span><span class="medico-patient"><strong>{nombre(cita)}</strong><small>Documento: {cita.paciente_documento}</small></span><span class={`medico-badge estado-${cita.estado.toLowerCase()}`}>{estados[cita.estado] || cita.estado}</span><span aria-hidden="true">→</span></button></li>}</For></ul>
                 </Show>
               </Show>
@@ -132,7 +141,7 @@ function ProfessionalPage() {
           </section>
           <aside class="medico-card medico-detail" aria-labelledby="detalle-title">
             <div class="medico-card-header"><span class="medico-icon" aria-hidden="true">＋</span><div><h2 id="detalle-title">Detalle de la cita</h2><p>La información para tu próximo encuentro.</p></div></div>
-            <div aria-live="polite"><Show keyed when={seleccion()} fallback={<div class="medico-empty"><span class="medico-icon" aria-hidden="true">▤</span><h3>Cada atención empieza aquí</h3><p>Selecciona una cita de tu agenda para ver la información del paciente.</p></div>}>{cita => <div class="medico-detail-body"><span class="medico-eyebrow">PACIENTE</span><h3>{nombre(cita)}</h3><dl><dt>Documento</dt><dd>{cita.paciente_documento}</dd><dt>Fecha</dt><dd>{new Intl.DateTimeFormat("es-CO", { dateStyle: "long" }).format(new Date(`${fecha()}T12:00:00`))}</dd><dt>Horario</dt><dd>{hora(cita.hora_inicio)} – {hora(cita.hora_fin)}</dd><dt>Estado</dt><dd>{estados[cita.estado] || cita.estado}</dd><dt>Motivo de consulta</dt><dd class="medico-reason">{cita.motivo || "No se registró un motivo de consulta."}</dd></dl><AtencionProfesional cita={cita} onBusy={setGuardandoAtencion} onSaved={async () => { setAviso("Atención registrada. La cita quedó marcada como atendida."); await consultar(); }} />
+            <div aria-live="polite"><Show keyed when={seleccion()} fallback={<div class="medico-empty"><span class="medico-icon" aria-hidden="true">▤</span><h3>Cada atención empieza aquí</h3><p>Selecciona una cita de tu agenda para ver la información del paciente.</p></div>}>{cita => <div class="medico-detail-body"><span class="medico-eyebrow">PACIENTE</span><h3>{nombre(cita)}</h3><dl><dt>Documento</dt><dd>{cita.paciente_documento}</dd><dt>Fecha</dt><dd>{new Intl.DateTimeFormat("es-CO", { dateStyle: "long" }).format(new Date(`${fecha()}T12:00:00`))}</dd><dt>Horario</dt><dd>{hora(cita.hora_inicio)} – {hora(cita.hora_fin)}</dd><dt>Estado</dt><dd>{estados[cita.estado] || cita.estado}</dd><dt>Motivo de consulta</dt><dd class="medico-reason">{cita.motivo || "No se registró un motivo de consulta."}</dd><Show when={cita.estado === "CANCELADA"}><dt>Motivo de cancelación</dt><dd class="medico-reason">{[MOTIVOS_CANCELACION[cita.motivo_cancelacion], cita.justificacion_cancelacion].filter((v, i, a) => v && a.indexOf(v) === i).join(" — ") || "No se registró un motivo."}</dd><dt>Fecha de cancelación</dt><dd>{fechaHora(cita.cancelada_at)}</dd></Show></dl><AtencionProfesional cita={cita} onBusy={setGuardandoAtencion} onSaved={async () => { setAviso("Atención registrada. La cita quedó marcada como atendida."); await consultar(); }} />
             <Show when={puedeMarcarNoAsistio(cita)}>
               <div class="medico-no-asistio">
                 <Show when={confirmarNoAsistio()} fallback={<button class="medico-outline" disabled={guardandoAtencion() || marcando()} onClick={() => setConfirmarNoAsistio(true)}>El paciente no asistió</button>}>
