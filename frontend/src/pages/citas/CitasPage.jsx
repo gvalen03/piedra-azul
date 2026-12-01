@@ -363,6 +363,14 @@ function CitasPage() {
   // Actualizar agenda
   // =========================
 
+  // Tras reprogramar, la agenda muestra la nueva fecha para que la cita siga a la vista
+  // y el aviso de confirmación se desplaza a la pantalla.
+  const refrescarTrasReprogramar = async (texto, nuevaFecha) => {
+    if (nuevaFecha) setFecha(nuevaFecha);
+    await refrescarTrasCambio(texto);
+    requestAnimationFrame(() => document.querySelector(".citas-notice")?.scrollIntoView({ behavior: "smooth", block: "center" }));
+  };
+
   const refrescarTrasCambio = async (texto) => {
     limpiarFranjas();
 
@@ -1014,7 +1022,7 @@ function CitasPage() {
                             </Show>
                             <Show when={pendiente(cita)}><div class="agendador-actions"><button class="btn citas-btn-outline" type="button" onClick={() => { setReprogramarId(cita.id); setCancelarId(null); }}>Reprogramar</button><button class="btn citas-btn-outline" type="button" onClick={() => { setCancelarId(cita.id); setReprogramarId(null); }}>Cancelar cita</button></div></Show>
                             <Show when={cancelarId() === cita.id}><div class="agendador-reprogramar"><p>¿Cancelar la cita de {cita.paciente_nombre}? El horario quedará libre.</p><button class="btn citas-btn-outline" onClick={() => cancelarCita(cita.id)}>Sí, cancelar cita</button> <button class="btn citas-btn-outline" onClick={() => setCancelarId(null)}>Conservar cita</button></div></Show>
-                            <Show when={reprogramarId() === cita.id}><ReprogramarCita cita={cita} onBusy={setOcupado} onClose={() => setReprogramarId(null)} onSaved={refrescarTrasCambio} /></Show>
+                            <Show when={reprogramarId() === cita.id}><ReprogramarCita cita={cita} onBusy={setOcupado} onClose={() => setReprogramarId(null)} onSaved={refrescarTrasReprogramar} /></Show>
                           </li>
                         )}
                       </For>

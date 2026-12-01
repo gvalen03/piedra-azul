@@ -18,7 +18,7 @@ export default function ReprogramarCita(props) {
     <Show when={franjas().length}><form onSubmit={e => { e.preventDefault(); ejecutar(async () => {
       try { await apiJson(`/citas/${props.cita.id}/reprogramar`, { method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ fecha:fecha(), horaInicio:hora() }) }); }
       catch(e) { setFranjas([]); setHora(""); setConsultado(false); throw e; }
-      await props.onSaved(`Cita reprogramada para ${fecha()} a las ${hora()}. La cita anterior se liberó.`);
+      await props.onSaved(`Cita reprogramada para ${fecha()} a las ${hora()}. La cita anterior se liberó.`, fecha());
     }); }}><label for={`reprogramar-hora-${props.cita.id}`}>Nuevo horario<select class="form-input" id={`reprogramar-hora-${props.cita.id}`} required value={hora()} onChange={e => setHora(e.currentTarget.value)}><option value="">Selecciona un horario</option><For each={franjas()}>{f => <option value={f.horaInicio}>{f.horaInicio} – {f.horaFin}</option>}</For></select></label><button class="btn btn-primary" disabled={busy()}>Confirmar reprogramación</button></form></Show>
     <Show when={error()}><p class="citas-notice is-error" role="alert">{error()}</p></Show><button class="btn citas-btn-outline" disabled={busy()} onClick={props.onClose}>Volver</button>
   </section>;
