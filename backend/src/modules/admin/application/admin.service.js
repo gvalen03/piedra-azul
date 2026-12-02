@@ -36,8 +36,10 @@ export class AdminService {
     await this.keycloakClient.actualizarUsuario(cuenta.keycloak_subject, datos);
     return this.repository.actualizarCuentaKeycloak(id, datos, actor);
   }
-  async cambiarEstadoPerfil(tipo, id, activo, actor) {
-    return this.repository.cambiarEstadoPerfil(tipo, id, activo, actor);
+  async cambiarEstadoPerfil(tipo, id, activo, actor, justificacion = null) {
+  return this.repository.cambiarEstadoPerfil(
+    tipo, id, activo, actor, justificacion
+  );
   }
   async cambiarEstadoCuentaKeycloak(id, activo, actor) {
     return this.repository.cambiarEstadoCuentaKeycloak(id, activo, actor);

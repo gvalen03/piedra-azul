@@ -39,3 +39,15 @@ export const pacienteSchema = {
 };
 export const idParams = { type: "object", required: ["id"], properties: { id: { type: "integer", minimum: 1 } } };
 export const estadoSchema = { type: "object", additionalProperties: false, required: ["activo"], properties: { activo: { type: "boolean" } } };
+export const estadoProfesionalSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["activo"],
+  properties: {
+    activo: { type: "boolean" },
+    justificacion: {
+      type: "string",
+      maxLength: 1000
+    }
+  }
+};

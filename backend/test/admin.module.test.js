@@ -135,22 +135,78 @@ test("revierte cambios si falla auditoría", async () => {
   await assert.rejects(repo.guardarPerfil("profesionales", null, { nombre: "Ana", apellido: "G", numeroDocumento: "1", activo: true }, "admin"), /Auditoría/);
   assert.deepEqual(llamadas.slice(-2).map(x => x[0]), ["ROLLBACK", "release"]);
 });
-test("sincroniza la cuenta vinculada al desactivar un perfil profesional", async () => {
+
+test("impide desactivar un profesional desde la edición del perfil", async () => {
+  const { repo } = repositorio();
+
+  await assert.rejects(
+    repo.guardarPerfil(
+      "profesionales",
+      3,
+      {
+        nombre: "Ana",
+        apellido: "G",
+        numeroDocumento: "1",
+        activo: false
+      },
+      "admin"
+    ),
+    { statusCode: 409 }
+  );
+});
+
+test("desactiva al profesional, cancela sus citas y sincroniza la cuenta", async () => {
   const llamadas = [];
-  const client = { query: async (sql, params) => {
-    llamadas.push([sql, params]);
-    if (sql.startsWith("SELECT id FROM usuarios WHERE username=")) return { rows: [{ id: 1 }] };
-    if (sql.includes("FROM profesionales WHERE id=$1 FOR UPDATE")) return { rows: [{ persona_id: 30, activo: true }] };
-    if (sql.startsWith("SELECT pr.id")) return { rows: [{ id: 3, persona_id: 30, activo: false }] };
-    return { rows: [{ id: 1 }] };
-  }, release() {} };
+
+  const client = {
+    query: async (sql, params) => {
+      llamadas.push([sql, params]);
+
+      if (sql.startsWith("SELECT id FROM usuarios WHERE username=")) {
+        return { rows: [{ id: 1 }] };
+      }
+
+      if (sql.includes("FROM profesionales") && sql.includes("FOR UPDATE")) {
+        return { rows: [{ persona_id: 30, activo: true }] };
+      }
+
+      if (/UPDATE\s+citas/.test(sql)) {
+        return { rows: [{ id: 4 }] };
+      }
+
+      return { rows: [{ id: 1 }] };
+    },
+    release() {}
+  };
+
   const repo = new AdminRepository({ connect: async () => client });
 
-  await repo.guardarPerfil("profesionales", 3, { nombre: "Ana", apellido: "G", numeroDocumento: "1", email: null, telefono: null, activo: false }, "admin");
+  const resultado = await repo.cambiarEstadoPerfil(
+    "profesionales",
+    3,
+    false,
+    "admin",
+    "Baja administrativa justificada"
+  );
 
-  const sincronizacion = llamadas.find(([sql]) => sql.startsWith("UPDATE usuarios SET activo=$1"));
+  assert.equal(resultado.activo, false);
+  assert.equal(resultado.citasCanceladas, 1);
+
+  const sincronizacion = llamadas.find(([sql]) =>
+    /UPDATE usuarios\s+SET activo\s*=\s*\$1/.test(sql)
+  );
+
   assert.deepEqual(sincronizacion[1], [false, 30]);
+
+  const auditorias = llamadas.filter(([sql]) =>
+    sql.includes("INSERT INTO auditorias")
+  );
+
+  assert.equal(auditorias.length, 2);
+  assert.equal(auditorias[0][1][0], "CITA_CANCELADA_DESACTIVACION");
+  assert.equal(auditorias[1][1][0], "PROFESIONALES_DESACTIVADO");
 });
+
 for (const [tipo, campos] of [
   ["profesionales", ["citas", "controles", "disponibilidad", "cuenta"]],
   ["pacientes", ["citas", "historia", "controles", "cuenta"]]
