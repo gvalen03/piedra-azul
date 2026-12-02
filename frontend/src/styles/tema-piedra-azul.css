@@ -440,11 +440,7 @@ button:disabled { cursor: not-allowed; }
   color: var(--pa-texto) !important;
   font-size: 14px !important;
 }
-.citas-list li > p:nth-of-type(2)::before {
-  content: "Motivo: ";
-  font-weight: 600;
-  color: var(--pa-azul);
-}
+
 .citas-list li .citas-btn-outline { min-height: 38px; padding: 8px 14px; font-size: 13px; }
 .citas-list li .agendador-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .citas-list li > p:first-of-type strong + br { display: none; }

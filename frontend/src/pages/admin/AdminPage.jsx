@@ -29,6 +29,9 @@ export default function AdminPage() {
   const [busqueda,setBusqueda] = createSignal(""), [estado,setEstado] = createSignal(""), [rol,setRol] = createSignal("");
   const [editor,setEditor] = createSignal(null), [busy,setBusy] = createSignal(false), [error,setError] = createSignal(""), [mensaje,setMensaje] = createSignal("");
   const [listo,setListo] = createSignal(false);
+  const [confirmacionDesactivar, setConfirmacionDesactivar] = createSignal(null);
+  const [justificacionDesactivar, setJustificacionDesactivar] = createSignal("");
+  const [citasFuturasDesactivar, setCitasFuturasDesactivar] = createSignal(null);
 
   const visibles = createMemo(() => (datos()[tipo()] || []).filter(r =>
     (!estado() || activo(r) === (estado() === "ACTIVO")) &&
@@ -93,18 +96,77 @@ export default function AdminPage() {
       setBusy(false);
     }
   };
+  const ejecutarCambioEstado = async (registro, categoria, activoNuevo, justificacion = null) => {
+    if (busy()) return;
+
+    setConfirmacionDesactivar(null);
+    setBusy(true);
+    setError("");
+    setMensaje("");
+
+    try {
+      await api(`${categoria}/${registro.id}/estado`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          activo: activoNuevo,
+          ...(categoria === "profesionales" && !activoNuevo ? { justificacion } : {})
+        })
+      });
+
+      const etiqueta = categoria === "usuarios"
+        ? "Usuario"
+        : categoria === "profesionales"
+          ? "Profesional"
+          : "Paciente";
+
+      setMensaje(
+        `${etiqueta} ${registro.nombre} ${registro.apellido || ""} ` +
+        `${activoNuevo ? "activo" : "inactivo"}.`
+      );
+
+      await cargar();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+
   const cambiarEstado = async registro => {
     if (busy()) return;
-    const categoria = tipo(), activoNuevo = !activo(registro);
-    setBusy(true); setError(""); setMensaje("");
-    try {
-      await api(`${categoria}/${registro.id}/estado`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ activo: activoNuevo }) });
-      const etiqueta = categoria === "usuarios" ? "Usuario" : categoria === "profesionales" ? "Profesional" : "Paciente";
-      setMensaje(`${etiqueta} ${registro.nombre} ${registro.apellido || ""} ${activoNuevo ? "activo" : "inactivo"}.`);
-      await cargar();
-    } catch (e) { setError(e.message); }
-    finally { setBusy(false); }
+
+    const categoria = tipo();
+    const activoNuevo = !activo(registro);
+
+    if (categoria === "profesionales" && !activoNuevo) {
+      setJustificacionDesactivar("");
+      setCitasFuturasDesactivar(null);
+      setError("");
+      setConfirmacionDesactivar(registro);
+
+      try {
+        const resultado = await api(
+          `profesionales/${registro.id}/citas-futuras`
+        );
+
+        if (confirmacionDesactivar()?.id === registro.id) {
+          setCitasFuturasDesactivar(resultado.total);
+        }
+      } catch (e) {
+        if (confirmacionDesactivar()?.id === registro.id) {
+          setConfirmacionDesactivar(null);
+          setError(`No se pudieron consultar las citas futuras. ${e.message}`);
+        }
+      }
+
+      return;
+    }
+
+    ejecutarCambioEstado(registro, categoria, activoNuevo);
   };
+
   const perfilNombre = r => {
     const perfil = r.rol === "MEDICO_TERAPISTA" ? datos().profesionales.find(p => String(p.id) === String(r.profesional_id)) : r.rol === "PACIENTE" ? datos().pacientes.find(p => String(p.id) === String(r.paciente_id)) : null;
     return perfil ? `${perfil.nombre} ${perfil.apellido}` : "Sin perfil asociado";
@@ -142,5 +204,86 @@ export default function AdminPage() {
       </Show>
       <footer class="medico-footer">PiedraAzul · Atención y bienestar</footer>
     </main>
+
+      <Show when={confirmacionDesactivar()} keyed>
+        {registro => (
+          <div class="admin-confirmacion-fondo">
+            <section
+              class="admin-confirmacion-dialogo"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="admin-confirmacion-titulo"
+              aria-describedby="admin-confirmacion-descripcion"
+            >
+              <div class="admin-confirmacion-icono" aria-hidden="true">!</div>
+
+              <h2 id="admin-confirmacion-titulo">
+                Desactivar profesional
+              </h2>
+
+              <p id="admin-confirmacion-descripcion">
+                ¿Deseas desactivar a{" "}
+                <strong>
+                  {registro.nombre} {registro.apellido || ""}
+                </strong>?
+              </p>
+
+              <div class="admin-confirmacion-aviso">
+                El profesional dejará de estar disponible para nuevas citas.
+                Al confirmar, sus citas futuras programadas o confirmadas
+                se cancelarán y se registrará la justificación indicada.
+                Las citas anteriores se conservarán en el historial.
+              </div>
+              <p class="admin-help" role="status">
+                {citasFuturasDesactivar() === null
+                  ? "Consultando citas futuras..."
+                  : citasFuturasDesactivar() === 0
+                    ? "Este profesional no tiene citas futuras pendientes."
+                    : `Este profesional tiene ${citasFuturasDesactivar()} cita(s) futura(s) pendiente(s) que serán canceladas.`}
+              </p>
+
+              <label class="admin-confirmacion-campo">
+                Justificación de la desactivación *
+                <textarea
+                  rows="3"
+                  maxLength="1000"
+                  placeholder="Explica por qué se desactiva al profesional"
+                  value={justificacionDesactivar()}
+                  onInput={e => setJustificacionDesactivar(e.currentTarget.value)}
+                />
+              </label>
+
+              <div class="admin-confirmacion-botones">
+                <button
+                  type="button"
+                  class="medico-outline"
+                  disabled={busy()}
+                  onClick={() => setConfirmacionDesactivar(null)}
+                >
+                  Conservar activo
+                </button>
+
+                <button
+                  type="button"
+                  class="admin-confirmacion-peligro"
+                  disabled={  busy() ||  citasFuturasDesactivar() === null ||  justificacionDesactivar().trim().length < 5}
+                  onClick={() =>
+                    ejecutarCambioEstado(
+                      registro,
+                      "profesionales",
+                      false,
+                      justificacionDesactivar().trim()
+                    )
+                  }
+                >
+                  Desactivar profesional
+                </button>
+
+              </div>
+            </section>
+          </div>
+        )}
+      </Show>
+
   </div>;
 }

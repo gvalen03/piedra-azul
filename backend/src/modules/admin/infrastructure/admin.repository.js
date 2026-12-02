@@ -171,6 +171,18 @@ export class AdminRepository {
       const cuenta = (await client.query("SELECT id, username, keycloak_subject, persona_id FROM usuarios WHERE id=$1 FOR UPDATE", [id])).rows[0];
       if (!cuenta) throw fallo("Cuenta no encontrada", 404);
       if (cuenta.username === actor) throw fallo("No puedes cambiar el estado de tu propia cuenta", 403);
+        if (!activo) {
+        const profesional = await client.query(
+          "SELECT id FROM profesionales WHERE persona_id = $1",
+          [cuenta.persona_id]
+        );
+        if (profesional.rows.length) {
+          throw fallo(
+            "Para desactivar una cuenta vinculada a un profesional, utiliza la sección Profesionales y registra la justificación.",
+            409
+          );
+        }
+      }
       await client.query("UPDATE usuarios SET activo=$1, updated_at=CURRENT_TIMESTAMP WHERE id=$2", [activo, id]);
       await client.query("UPDATE profesionales SET activo=$1, updated_at=CURRENT_TIMESTAMP WHERE persona_id=$2", [activo, cuenta.persona_id]);
       await client.query("UPDATE pacientes SET estado=$1, updated_at=CURRENT_TIMESTAMP WHERE persona_id=$2", [activo ? "ACTIVO" : "INACTIVO", cuenta.persona_id]);
@@ -178,20 +190,158 @@ export class AdminRepository {
       return { id: Number(id), activo };
     });
   }
-  async cambiarEstadoPerfil(tipo, id, activo, actor) {
+
+    async contarCitasFuturas(profesionalId) {
+    const resultado = await this.db.query(`
+      SELECT COUNT(*)::integer AS total
+      FROM citas
+      WHERE profesional_id = $1
+        AND estado IN ('PROGRAMADA', 'CONFIRMADA')
+        AND (fecha + hora_inicio) >
+            (CURRENT_TIMESTAMP AT TIME ZONE 'America/Bogota')
+    `, [profesionalId]);
+
+    return { total: resultado.rows[0].total };
+  }
+
+  async cambiarEstadoPerfil(tipo, id, activo, actor, justificacion = null) {
     if (!perfiles.has(tipo)) throw fallo("Recurso inválido");
+
     return this.transaccion(async client => {
       await this.verificarActor(client, actor);
+
       const tabla = tipo === "profesionales" ? "profesionales" : "pacientes";
-      const perfil = (await client.query(`SELECT persona_id FROM ${tabla} WHERE id=$1 FOR UPDATE`, [id])).rows[0];
+
+      const perfil = (await client.query(
+        `SELECT persona_id FROM ${tabla} WHERE id = $1 FOR UPDATE`,
+        [id]
+      )).rows[0];
+
       if (!perfil) throw fallo("Registro no encontrado", 404);
-      if (tipo === "profesionales") await client.query("UPDATE profesionales SET activo=$1, updated_at=CURRENT_TIMESTAMP WHERE id=$2", [activo, id]);
-      else await client.query("UPDATE pacientes SET estado=$1, updated_at=CURRENT_TIMESTAMP WHERE id=$2", [activo ? "ACTIVO" : "INACTIVO", id]);
-      await client.query("UPDATE usuarios SET activo=$1, updated_at=CURRENT_TIMESTAMP WHERE persona_id=$2 AND activo IS DISTINCT FROM $1", [activo, perfil.persona_id]);
-      await this.auditar(client, tipo, id, actor, activo ? "ACTIVADO" : "DESACTIVADO");
-      return { id: Number(id), activo };
+
+      let citasCanceladas = 0;
+
+      if (tipo === "profesionales" && !activo) {
+        const motivo = typeof justificacion === "string"
+          ? justificacion.trim()
+          : "";
+
+        if (motivo.length < 5 || motivo.length > 1000) {
+          throw fallo(
+            "Escribe una justificación de 5 a 1000 caracteres para desactivar al profesional.",
+            400
+          );
+        }
+
+        // La desactivación administrativa no está sometida al
+        // plazo de cancelación voluntaria de CR-01.
+        const citas = await client.query(`
+          UPDATE citas
+          SET estado = 'CANCELADA',
+              motivo_cancelacion = 'OTRO',
+              justificacion_cancelacion = $2,
+              cancelada_at = CURRENT_TIMESTAMP,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE profesional_id = $1
+            AND estado IN ('PROGRAMADA', 'CONFIRMADA')
+            AND (fecha + hora_inicio) >
+                (CURRENT_TIMESTAMP AT TIME ZONE 'America/Bogota')
+          RETURNING id
+        `, [id, motivo]);
+
+        citasCanceladas = citas.rows.length;
+
+        // Auditoría individual de las citas afectadas.
+        for (const cita of citas.rows) {
+          await client.query(`
+            INSERT INTO auditorias (
+              tipo_evento,
+              descripcion,
+              entidad_id,
+              realizado_por,
+              modulo_origen,
+              datos_adicionales
+            )
+            VALUES ($1, $2, $3, $4, $5, $6::jsonb)
+          `, [
+            "CITA_CANCELADA_DESACTIVACION",
+            "Cita cancelada por desactivación del profesional",
+            String(cita.id),
+            actor,
+            "ADMINISTRACION",
+            JSON.stringify({
+              profesionalId: Number(id),
+              justificacion: motivo
+            })
+          ]);
+        }
+
+        // Registrar la razón de la desactivación.
+        await client.query(`
+          INSERT INTO auditorias (
+            tipo_evento,
+            descripcion,
+            entidad_id,
+            realizado_por,
+            modulo_origen,
+            datos_adicionales
+          )
+          VALUES ($1, $2, $3, $4, $5, $6::jsonb)
+        `, [
+          "PROFESIONALES_DESACTIVADO",
+          "Desactivación administrativa de profesional",
+          String(id),
+          actor,
+          "ADMINISTRACION",
+          JSON.stringify({
+            justificacion: motivo,
+            citasCanceladas
+          })
+        ]);
+      }
+
+      if (tipo === "profesionales") {
+        await client.query(
+          `UPDATE profesionales
+           SET activo = $1, updated_at = CURRENT_TIMESTAMP
+           WHERE id = $2`,
+          [activo, id]
+        );
+      } else {
+        await client.query(
+          `UPDATE pacientes
+           SET estado = $1, updated_at = CURRENT_TIMESTAMP
+           WHERE id = $2`,
+          [activo ? "ACTIVO" : "INACTIVO", id]
+        );
+      }
+
+      await client.query(
+        `UPDATE usuarios
+         SET activo = $1, updated_at = CURRENT_TIMESTAMP
+         WHERE persona_id = $2
+           AND activo IS DISTINCT FROM $1`,
+        [activo, perfil.persona_id]
+      );
+
+      if (tipo !== "profesionales" || activo) {
+        await this.auditar(
+          client,
+          tipo,
+          id,
+          actor,
+          activo ? "ACTIVADO" : "DESACTIVADO"
+        );
+      }
+
+      return {
+        id: Number(id),
+        activo,
+        citasCanceladas
+      };
     });
   }
+
   async guardarPerfil(tipo, id, datos, actor) {
     if (!perfiles.has(tipo)) throw fallo("Recurso inválido");
     return this.transaccion(async client => {
@@ -199,7 +349,19 @@ export class AdminRepository {
       if (id) {
         const tabla = tipo === "profesionales" ? "profesionales" : "pacientes";
         const perfil = await client.query(`SELECT persona_id, ${tipo === "profesionales" ? "activo" : "estado"} FROM ${tabla} WHERE id=$1 FOR UPDATE`, [id]);
-        if (!perfil.rows.length) throw fallo("Registro no encontrado", 404); personaId = perfil.rows[0].persona_id;
+                if (!perfil.rows.length) throw fallo("Registro no encontrado", 404);
+                personaId = perfil.rows[0].persona_id;
+
+                if (
+                  tipo === "profesionales" &&
+                  datos.activo !== perfil.rows[0].activo
+                ) {
+                  throw fallo(
+                    "Para activar o desactivar un profesional, utiliza el botón correspondiente en la lista de Profesionales.",
+                    409
+                  );
+                }
+
         await client.query(`UPDATE personas SET nombre=$1, apellido=$2, numero_documento=$3, email=$4, telefono=$5,
           fecha_nacimiento=$6, direccion=$7, genero=$8, updated_at=CURRENT_TIMESTAMP WHERE id=$9`,
           [datos.nombre, datos.apellido, datos.numeroDocumento, datos.email, datos.telefono, tipo === "pacientes" ? datos.fechaNacimiento : null,

@@ -54,3 +54,139 @@
 .admin-politica-resumen { margin-top:24px; display:grid; grid-template-columns:max-content 1fr; gap:8px 16px; font-size:14px; }
 .admin-politica-resumen dt { color:var(--color-text-secondary); }
 .admin-politica-resumen dd { margin:0; }
+
+/* Confirmación de desactivación de profesionales */
+
+.admin-confirmacion-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(3, 27, 56, 0.55);
+  backdrop-filter: blur(4px);
+}
+
+.admin-confirmacion-dialogo {
+  width: min(100%, 470px);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 32px;
+  border: 1px solid #dce7f1;
+  border-top: 5px solid #0eb7ca;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 24px 70px rgba(3, 27, 56, 0.25);
+  text-align: center;
+}
+
+.admin-confirmacion-icono {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  background: #fff0ee;
+  color: #b44237;
+  font-size: 27px;
+  font-weight: 700;
+}
+
+.admin-confirmacion-dialogo h2 {
+  margin: 0 0 14px;
+  color: #062b59;
+  font-size: 23px;
+}
+
+.admin-confirmacion-dialogo p {
+  margin: 0 0 20px;
+  color: #43566c;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.admin-confirmacion-aviso {
+  padding: 15px;
+  border-radius: 12px;
+  background: #f2f8fc;
+  color: #43566c;
+  font-size: 13px;
+  line-height: 1.7;
+  text-align: left;
+}
+
+.admin-confirmacion-botones {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 26px;
+}
+
+.admin-confirmacion-botones button {
+  flex: 1;
+  min-height: 44px;
+  padding: 10px 15px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-confirmacion-peligro {
+  border: 1px solid #b44237;
+  background: #b44237;
+  color: white;
+}
+
+.admin-confirmacion-peligro:hover {
+  background: #96362d;
+}
+
+.admin-confirmacion-botones button:focus-visible {
+  outline: 3px solid #0eb7ca;
+  outline-offset: 3px;
+}
+
+.admin-confirmacion-botones button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+  .admin-confirmacion-dialogo {
+    padding: 24px 18px;
+  }
+
+  .admin-confirmacion-botones {
+    flex-direction: column;
+  }
+}
+.admin-confirmacion-campo {
+  display: block;
+  margin-top: 20px;
+  text-align: left;
+  color: #062b59;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.admin-confirmacion-campo textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid #dce7f1;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.admin-confirmacion-campo textarea:focus {
+  outline: 2px solid #0eb7ca;
+}
