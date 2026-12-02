@@ -1129,9 +1129,27 @@ function CitasPage() {
 
                             <p><strong>{cita.paciente_nombre} {cita.paciente_apellido}</strong><br />Documento: {cita.paciente_documento}</p>
                             <p>
-                              {cita.motivo ||
-                                "Sin motivo registrado"}
+                              <strong>
+                                {cita.estado === "CANCELADA"
+                                  ? "Motivo de cancelación: "
+                                  : "Motivo de consulta: "}
+                              </strong>
+                              {cita.estado === "CANCELADA"
+                                ? (
+                                    politica().motivos?.find(m => m.valor === cita.motivo_cancelacion)?.etiqueta ||
+                                    MOTIVOS_POR_DEFECTO.find(m => m.valor === cita.motivo_cancelacion)?.etiqueta ||
+                                    cita.motivo_cancelacion ||
+                                    "Sin motivo registrado"
+                                  )
+                                : (cita.motivo || "Sin motivo registrado")}
                             </p>
+                            <Show when={cita.estado === "CANCELADA" && cita.justificacion_cancelacion}>
+                              <p>
+                                <strong>Justificación: </strong>
+                                {cita.justificacion_cancelacion}
+                              </p>
+                            </Show>
+
 
                             <Show
                               when={
